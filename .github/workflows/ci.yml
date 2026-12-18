@@ -27,6 +27,9 @@ jobs:
       - name: Русский перевод (все строки переведены, подстановки совпадают)
         run: python3 tools/po-sync.py
 
+      - name: Пресеты и резервные списки Flowseal
+        run: sh tools/test-flowseal.sh
+
       - name: Синтаксис скриптов
         run: |
           for f in zapret2/files/*.sh zapret2/files/zapret2.init zapret2/files/zapret2.hotplug install.sh tools/check-js.sh; do

@@ -53,6 +53,11 @@ job_start()
 		echo "$job is already running" >&2
 		return 1
 	fi
+	# Обе проверки могут временно остановить сервис и исказить результаты друг друга.
+	case "$job" in
+		blockcheck) [ -z "$(job_pid diagnose)" ] || return 3 ;;
+		diagnose)   [ -z "$(job_pid blockcheck)" ] || return 3 ;;
+	esac
 	mkdir -p "$RUNDIR" "$LOGDIR"
 	: >"$LOGDIR/$job.log"
 	if command -v setsid >/dev/null 2>&1; then
@@ -86,7 +91,7 @@ now() { date '+%F %T'; }
 
 # --- загрузка текстового файла ----------------------------------------------------
 
-# $1 - url, $2 - файл назначения, $3 - макс. размер (байт)
+# $1 - url, $2 - файл назначения, $3 - макс. размер (байт), $4 - id списка (если есть)
 # Качает во временный файл, проверяет, что это текст, и только потом подменяет файл.
 fetch_text()
 {
@@ -118,8 +123,19 @@ fetch_text()
 		rm -f "$tmp"
 		return 1
 	fi
+	# Не затираем рабочие списки Flowseal текстом ошибки CDN или пустым списком.
+	if [ -n "$4" ] && [ "$url" = "$(zapret_flowseal_url "$4")" ] &&
+	   ! grep -qiE '^\^?([a-z0-9_-]+\.)+[a-z]{2,}[[:space:]]*$' "$tmp"; then
+		echo "  no domains found: $url" >&2
+		rm -f "$tmp"
+		return 1
+	fi
 	# nfqws2 перечитывает листы по SIGHUP уже под непривилегированным пользователем: нужен доступ на чтение
-	tr -d '\r' <"$tmp" >"$dest.new" && chmod 0644 "$dest.new" && mv -f "$dest.new" "$dest"
+	tr -d '\r' <"$tmp" >"$dest.new" && chmod 0644 "$dest.new" && mv -f "$dest.new" "$dest" || {
+		echo "  cannot save: $dest" >&2
+		rm -f "$tmp" "$dest.new"
+		return 1
+	}
 	rm -f "$tmp" "$dest.new"
 	return 0
 }
@@ -137,7 +153,7 @@ dl_userlist()
 		return 0
 	fi
 	echo "* list '$id': $url"
-	if fetch_text "$url" "$ZAPRET_RW/lists/$id.txt" "$MAX_LIST_BYTES"; then
+	if fetch_text "$url" "$ZAPRET_RW/lists/$id.txt" "$MAX_LIST_BYTES" "$id"; then
 		config_get kind "$id" kind hosts
 		zapret_list_guard "$ZAPRET_RW/lists/$id.txt" "$kind"
 		echo "  ok: $(wc -l <"$ZAPRET_RW/lists/$id.txt" | tr -d ' ') lines"
@@ -319,7 +335,7 @@ blockcheck_restore()
 	BC_RESTORED=1
 	if [ "$BC_WAS_RUNNING" = 1 ]; then
 		echo "* starting zapret2 service again"
-		/etc/init.d/zapret2 start
+		/etc/init.d/zapret2 start || echo "* zapret2 restart failed"
 	fi
 }
 
@@ -341,11 +357,17 @@ job_blockcheck()
 		esac
 	done
 
+	# Сохраняем план в том же журнале, чтобы LuCI могла восстановить индикацию
+	# после перезагрузки страницы. Флаги идут в порядке тестов blockcheck2.
+	if [ -n "$DOMAINS" ]; then
+		printf '* blockcheck plan %s %s %s %s%s%s%s %s\n' "$(date +%s)" "${SCANLEVEL:-quick}" "${IPVS:-4}" \
+			"${ENABLE_HTTP:-1}" "${ENABLE_HTTPS_TLS12:-1}" "${ENABLE_HTTPS_TLS13:-0}" "${ENABLE_HTTP3:-0}" "$DOMAINS"
+	fi
 	zapret_prepare
 	[ -f "$ZAPRET_STATE" ] && BC_WAS_RUNNING=1
 	if [ "$BC_WAS_RUNNING" = 1 ]; then
 		echo "* stopping zapret2 for the duration of the test (it will be started again)"
-		/etc/init.d/zapret2 stop
+		/etc/init.d/zapret2 stop || return 1
 	fi
 
 	BATCH=1 "$ZAPRET_BASE/blockcheck2.sh"
@@ -602,7 +624,7 @@ case "$CMD" in
 		mkdir -p "$RUNDIR"
 		# pid-файл выставляет `start`; при ручном `run` ведём его сами
 		[ -n "$(job_pid "$JOB")" ] || echo $$ >"$RUNDIR/$JOB.pid"
-		trap 'exit 1' TERM INT HUP
+		trap '[ "$JOB" != blockcheck ] || echo "* blockcheck cancelled"; exit 1' TERM INT HUP
 		trap job_cleanup EXIT
 		case "$JOB" in
 			update-lists)   job_update_lists "$@" ;;

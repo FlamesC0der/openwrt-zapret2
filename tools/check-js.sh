@@ -43,4 +43,5 @@ for f in "$RES"/view/zapret2/*.js "$RES"/zapret2/*.js; do
 		echo "FAIL (minified)  $b"; sed -n 1,4p "$TMP/err" | cut -c1-200; fail=1
 	fi
 done
+[ "$fail" != 0 ] || node "$ROOT/tools/test-blockcheck.js" "$TMP/blockcheck.js"
 exit $fail

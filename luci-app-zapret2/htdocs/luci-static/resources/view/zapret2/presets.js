@@ -327,12 +327,23 @@ return view.extend({
 		var self = this;
 		var ru = isRu();
 		var items = [];
+		var query = this.search.value.trim().toLowerCase();
 
-		this.data.presets.forEach(function(p) {
+		var order = new Intl.Collator('en', { numeric: true });
+		this.data.presets.slice().sort(function(a, b) {
+			if (!!a.active !== !!b.active)
+				return a.active ? -1 : 1;
+			if (a.id === 'default' || b.id === 'default')
+				return a.id === b.id ? 0 : a.id === 'default' ? -1 : 1;
+			return order.compare(a.id, b.id);
+		}).forEach(function(p) {
 			var descr = (ru && p.description_ru) ? p.description_ru : p.description;
+			if (query && [ p.name, p.id, descr ].join(' ').toLowerCase().indexOf(query) < 0)
+				return;
 			var ports = [];
 			if (p.tcp_ports) ports.push('TCP ' + p.tcp_ports);
 			if (p.udp_ports) ports.push('UDP ' + p.udp_ports);
+			if (p.tcp_ports_keepalive) ports.push(_('TCP ports without packet limit') + ' ' + p.tcp_ports_keepalive);
 
 			var actions = [];
 			if (!p.active)
@@ -356,28 +367,31 @@ return view.extend({
 
 			items.push(h('div', {
 				'class': 'cbi-section',
-				'style': 'margin-bottom:.8em;padding:.6em 1em;border-radius:4px;border:2px solid ' + (p.active ? '#2e7d32' : 'rgba(128,128,128,.35)')
+				'style': 'margin-bottom:.8em;padding:.8em 1em;border-radius:10px;border:1px solid ' +
+					(p.active ? icons.colors.ok + ';background:' + icons.colors.ok + '0d;box-shadow:inset 4px 0 ' + icons.colors.ok : icons.colors.line)
 			}, [
 				h('div', { 'style': 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5em' }, [
-					h('div', {}, [
+					h('div', { 'style': 'min-width:0;overflow-wrap:anywhere' }, [
 						h('strong', { 'style': 'font-size:115%' }, p.name),
 						' ',
-						h('code', {}, p.id),
+						h('code', { 'style': 'white-space:normal' }, p.id),
 						p.active ? tag(_('active'), icons.colors.ok, 'check-circle') : '',
 						p.custom_lua ? tag(_('custom Lua'), icons.colors.bad, 'alert') : '',
 						tag(originLabel(p), p.origin === 'user' ? icons.colors.info : p.origin === 'downloaded' ? icons.colors.lua : icons.colors.off,
-							p.origin === 'user' ? 'edit' : p.origin === 'downloaded' ? 'download' : 'file')
+							p.origin === 'user' ? 'edit' : p.origin === 'downloaded' ? 'download' : 'layers')
 					]),
-					h('div', {}, actions)
+					h('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.4em' }, actions)
 				]),
 				descr ? h('div', { 'style': 'margin-top:.3em' }, descr) : '',
-				ports.length ? h('div', { 'style': 'margin-top:.2em;opacity:.7;font-size:90%' }, ports.join(', ')) : '',
+				ports.length ? h('div', { 'style': 'margin-top:.3em;overflow-wrap:anywhere;font-size:90%;color:' + icons.ink(icons.colors.off) },
+					[ icons.icon('network', 15), ' ', ports.join(' · ') ]) : '',
 				(p.lists && p.lists.length) ? h('div', { 'style': 'margin-top:.2em;opacity:.7;font-size:90%' },
 					_('Lists: %s').format(p.lists.map(function(l) { return l.title; }).join(', '))) : '',
 				p.source ? h('div', { 'style': 'margin-top:.2em;opacity:.7;font-size:85%;word-break:break-all' }, _('Source: %s').format(p.source)) : ''
 			]));
 		});
 
+		this.count.textContent = _('%d of %d presets').format(items.length, this.data.presets.length);
 		dom.content(this.listBox, items);
 	},
 
@@ -386,6 +400,13 @@ return view.extend({
 
 		this.data = data[0];
 		this.listBox = h('div');
+		this.search = h('input', {
+			'type': 'search', 'class': 'cbi-input-text', 'style': 'flex:1 1 17em;min-width:0',
+			'placeholder': _('Search by name, id or description'),
+			'aria-label': _('Search presets'),
+			'input': L.bind(this.renderPresets, this)
+		});
+		this.count = h('span', { 'role': 'status', 'style': 'opacity:.8' });
 		this.jobLog = h('pre', {
 			'style': 'display:none;max-height:12em;overflow:auto;font-size:85%;white-space:pre-wrap'
 		});
@@ -397,15 +418,16 @@ return view.extend({
 				h('a', { 'href': L.url('admin', 'services', 'zapret2', 'settings') }, _('Settings')), ' → ', _('Presets'), '.' ]);
 
 		var node = h('div', {}, [
-			h('h2', icons.label('sliders', _('Zapret2: presets'), 26)),
+			h('h2', icons.heading('layers', _('Zapret2: presets'))),
 			h('div', { 'class': 'cbi-map-descr' }, [
 				_('A preset is a ready-made set of nfqws2 options (a strategy). Switch between them to find what works with your ISP, or make your own.'),
 				' ',
 				_('The active preset is applied immediately; if the service is running, nfqws2 is restarted.')
 			]),
-			h('div', { 'style': 'margin:1em 0' }, [
+			h('div', { 'style': 'margin:1em 0;display:flex;align-items:center;gap:.5em;flex-wrap:wrap' }, [
+				h('a', { 'class': 'cbi-button cbi-button-action', 'href': L.url('admin', 'services', 'zapret2', 'blockcheck') },
+					[ icons.label('search', _('Find a strategy'), 16) ]),
 				h('button', { 'class': 'cbi-button cbi-button-add', 'click': ui.createHandlerFn(this, 'newPreset') }, [ icons.label('plus', _('New preset'), 16) ]),
-				' ',
 				h('button', {
 					'class': 'cbi-button cbi-button-action',
 					'disabled': flag(!urls.length),
@@ -416,11 +438,13 @@ return view.extend({
 			h('div', { 'class': 'cbi-section-descr', 'style': 'margin-bottom:1em' },
 				_('A preset can contain Lua code that runs inside nfqws2. Download presets only from sources you trust, preferably over https.')),
 			this.jobLog,
+			h('div', { 'style': 'display:flex;align-items:center;gap:.7em;margin-bottom:.8em;flex-wrap:wrap' },
+				[ icons.icon('search', 17), this.search, this.count ]),
 			this.listBox,
 			h('details', { 'style': 'margin-top:1.5em' }, [
 				h('summary', { 'style': 'cursor:pointer;font-weight:bold' }, [ icons.label('file', _('Preset file format'), 18) ]),
 				h('div', { 'class': 'cbi-section-descr', 'style': 'margin-top:.5em' }, [
-					h('p', _('A preset is a text file. Header lines have the form "#@key: value": name, description, description.ru, tcp_ports, udp_ports (ports redirected to nfqws2), and optionally tcp_pkt_out, tcp_pkt_in, udp_pkt_out, udp_pkt_in.')),
+					h('p', _('A preset is a text file. Header lines have the form "#@key: value": name, description, description.ru, tcp_ports, udp_ports (ports redirected to nfqws2), and optionally tcp_ports_keepalive, tcp_pkt_out, tcp_pkt_in, udp_pkt_out, udp_pkt_in.')),
 					h('p', _('All other lines (except comments starting with #) are nfqws2 options. Placeholders: <HOSTLIST> and <HOSTLIST_NOAUTO> (replaced according to the filter mode), <LIST:name> (path of your list "name", see the Lists page), <BASE> (zapret2 files, e.g. <BASE>/files/fake/stun.bin). An option cannot contain spaces: put Lua code into a file and pass it as --lua-init=@<RW>/lua/file.lua (<RW> is /etc/zapret2).')),
 					h('p', _('A line "#@list: id hosts|ips URL title" declares a list that the preset needs: it is added on the Lists page and downloaded when the preset is activated, and then every day.')),
 					h('p', _('A download source is a text file with presets one after another, each starting with a line "#@id: some-id"; a file without such lines is treated as a single preset named after the file.'))

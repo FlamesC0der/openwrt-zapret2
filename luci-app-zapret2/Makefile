@@ -7,11 +7,13 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=LuCI support for zapret2 (DPI bypass)
-LUCI_DEPENDS:=+luci-base +zapret2 +rpcd +rpcd-mod-ucode
+# luci.mk supplies the host tools. Keep the application and zapret2 in one
+# SDK build graph without cross-compiling the router's LuCI and rpcd stack.
+LUCI_DEPENDS:=+zapret2 $(if $(and $(filter 1,$(SDK)),$(DUMP)),,+luci-base +rpcd +rpcd-mod-ucode)
 LUCI_PKGARCH:=all
 
-PKG_VERSION:=0.1.0
-PKG_RELEASE:=1
+PKG_VERSION:=0.2.0
+PKG_RELEASE:=3
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=openwrt-zapret contributors
 

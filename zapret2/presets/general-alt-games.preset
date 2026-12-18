@@ -1,46 +1,92 @@
-#@name: General (ALT) + ports 1024-65535 (games)
-#@description: General (ALT) + all TCP/UDP ports 1024-65535. Heavy for a router.
-#@description.ru: General (ALT) + весь TCP и UDP на портах 1024-65535. Нагружает роутер.
+#@name: Flowseal · General (ALT) + Games
+#@description: ALT with game filters on all high ports. High CPU load, requires TCP timestamps.
+#@description.ru: ALT с игровыми профилями на всех высоких портах. Высокая нагрузка на CPU, нужны TCP timestamps.
 #@tcp_ports: 80,443,1024-65535
 #@udp_ports: 443,1024-65535
 #@list: fs_general hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-general.txt Flowseal: general list
 #@list: fs_google hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-google.txt Flowseal: Google and YouTube
 #@list: fs_exclude hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-exclude.txt Flowseal: exclusions
-#
-# WARNINGS
-#  * Heavy for a router: every new connection to a port >= 1024 (torrents and any P2P too) sends its first packets
-#    through nfqws2, and every new UDP flow gets 24 extra packets.
-#  * The fakes of the TCP profile need TCP timestamps on the client device and on the server: a server without them
-#    takes the fake for real data and drops the connection (games and home-made servers may do that).
-#  * Ports forwarded to servers inside your network are not excluded.
-#  * The "Bypass zapret" list does not apply to the two last profiles (see below).
-#
-# The first five profiles are the same as in the preset "general-alt" (see the comments there); only the ports
-# of the preset are wider (the ranges must not overlap: nftables rejects overlapping intervals) and two profiles
-# are added at the end: they correspond to the game-filter profiles of the original batch file.
-#
-# Profiles are tried in order and the first match wins, so the profiles above handle Discord, Google and the
-# sites of the general list first, and everything else on ports 1024-65535 falls through to the last two.
-#   --dpi-desync-any-protocol=1 --dpi-desync-cutoff=n4 -> payload filters incl. "unknown" and --out-range=<n4
-#                                                         (packets 1-3: SYN, ACK and the first data packet)
-#   --dpi-desync-cutoff=n3 (UDP)                       -> --out-range=<n3 (the first two packets)
-#   --dpi-desync-fake-unknown(-udp)                    -> the blobs of the fake instances for payload "unknown"
-#   ipset-all.txt                                      -> no address filter: the router only passes traffic that leaves
-#                                                         for the Internet (private networks are skipped by the firewall rules)
-# The original game profiles carry only ipset filters, no hostlist-exclude: for unknown protocols there is no host
-# name, and nfqws2 never picks a profile with a hostlist when the host is unknown. So the "Bypass zapret" list
-# does not apply to these two profiles.
-# To limit them to some addresses, add --ipset=<LIST:your_list> (a list of kind "ips") to the two last profiles.
+# Flowseal/zapret-discord-youtube @ 25e5ea9 · general (ALT).bat
+# Optional local IP lists: fs_ips (include), fs_ip_exclude (exclude).
+
+--blob=ACTIVE_DISCORD:@<BASE>/files/flowseal/ACTIVE_DISCORD_UDP.bin
+--blob=ACTIVE_GAME:@<BASE>/files/flowseal/ACTIVE_GAME_UDP.bin
 --blob=quic_google:@<BASE>/files/fake/quic_initial_www_google_com.bin
---blob=tls_google:@<BASE>/files/fake/tls_clienthello_www_google_com.bin
---blob=stun_fake:@<BASE>/files/fake/stun.bin
---blob=tls_vk:@<BASE>/files/fake/tls_clienthello_vk_com.bin
---filter-udp=443 --filter-l7=quic --hostlist=<LIST:fs_general> <HOSTLIST_NOAUTO> --hostlist-exclude=<LIST:fs_exclude> --payload=quic_initial --lua-desync=fake:blob=quic_google:repeats=6 --new
---filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun --payload=stun,discord_ip_discovery --lua-desync=fake:blob=quic_google:repeats=6 --new
---filter-tcp=2053,2083,2087,2096,8443 --filter-l7=tls --hostlist-domains=discord.media --payload=tls_client_hello --lua-desync=fake:blob=tls_google:tcp_ts=-600000:repeats=6 --lua-desync=fakedsplit:pos=2:pattern=0x00:tcp_ts=-600000:repeats=6 --new
---filter-tcp=443 --filter-l7=tls --hostlist=<LIST:fs_google> --hostlist-exclude=<RW>/ipset/zapret-hosts-user-exclude.txt --payload=tls_client_hello --lua-desync=fake:blob=tls_google:tcp_ts=-600000:repeats=6:ip_id=zero --lua-desync=fakedsplit:pos=2:pattern=0x00:tcp_ts=-600000:repeats=6:ip_id=zero --new
---filter-tcp=80,443 --hostlist=<LIST:fs_general> <HOSTLIST_NOAUTO> --hostlist-exclude=<LIST:fs_exclude> --payload=tls_client_hello --lua-desync=fake:blob=stun_fake:tcp_ts=-600000:repeats=6 --lua-desync=fake:blob=tls_google:tcp_ts=-600000:repeats=6 --payload=http_req --lua-desync=fake:blob=tls_vk:tcp_ts=-600000:repeats=6 --payload=tls_client_hello,http_req --lua-desync=fakedsplit:pos=2:pattern=0x00:tcp_ts=-600000:repeats=6 --new
-# game filter, TCP: any protocol, the first three packets of the connection
---filter-tcp=1024-65535 --out-range=<n4 --payload=tls_client_hello --lua-desync=fake:blob=stun_fake:tcp_ts=-600000:repeats=6 --lua-desync=fake:blob=tls_google:tcp_ts=-600000:repeats=6 --payload=http_req --lua-desync=fake:blob=tls_vk:tcp_ts=-600000:repeats=6 --payload=unknown --lua-desync=fake:blob=stun_fake:tcp_ts=-600000:repeats=6:payload=unknown --lua-desync=fake:blob=tls_google:tcp_ts=-600000:repeats=6:payload=unknown --payload=known,unknown --lua-desync=fakedsplit:pos=2:pattern=0x00:tcp_ts=-600000:repeats=6:payload=known,unknown --new
-# game filter, UDP: any protocol, the first two packets of the flow
---filter-udp=1024-65535 --out-range=<n3 --payload=known,unknown --lua-desync=fake:blob=quic_google:repeats=12:payload=known,unknown
+--blob=quic_google2:@<BASE>/files/flowseal/quic_initial_www_google_com_2.bin
+--blob=quic_google3:@<BASE>/files/flowseal/quic_initial_www_google_com_3.bin
+--blob=stun2:@<BASE>/files/flowseal/stun2.bin
+--blob=tls_google2:@<BASE>/files/flowseal/tls_clienthello_www_google_com_2.bin
+--blob=tls_sferum:@<BASE>/files/flowseal/tls_clienthello_www_sferum_ru.bin
+
+--template=ips --ipset-exclude-ip=0.0.0.0/8,10.0.0.0/8,100.64.0.0/10,127.0.0.0/8,169.254.0.0/16,172.16.0.0/12,192.168.0.0/16,224.0.0.0/4,240.0.0.0/4,::1/128,::/128,fc00::/7,fe80::/10 --ipset-exclude=<LIST:fs_ip_exclude> --new
+--template=hosts --import=ips --hostlist-exclude=<LIST:fs_exclude> --hostlist-exclude=<RW>/ipset/zapret-hosts-user-exclude.txt --new
+
+--name=Domain-Quic --filter-udp=443 --hostlist=<LIST:fs_general> <HOSTLIST_NOAUTO> --import=ips --hostlist-exclude=<LIST:fs_exclude>
+--payload=quic_initial
+--lua-desync=fake:blob=quic_google2:repeats=4
+--lua-desync=fake:blob=quic_google3:repeats=1
+--lua-desync=send:repeats=1:dir=out
+--new
+
+--name=Discord-Voice --filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun --import=ips
+--payload=discord_ip_discovery,stun
+--lua-desync=fake:blob=ACTIVE_DISCORD:repeats=6
+--lua-desync=fake:blob=quic_google2:repeats=3
+--new
+
+--name=Discord-Media --filter-tcp=2053,2083,2087,2096,8443 --hostlist-domains=discord.media --import=hosts
+--payload=tls_client_hello
+--lua-desync=fake:blob=fake_default_tls:tls_mod=rnd,dupsid,sni=www.google.com:tcp_ts=-600000:ip_id=zero:repeats=5
+--lua-desync=fakedsplit:pos=1:tcp_ts=-600000:nofake4:ip_id=zero:repeats=5
+--new
+
+--name=Youtube --filter-tcp=443 --hostlist=<LIST:fs_google> --import=hosts
+--payload=tls_client_hello
+--lua-desync=fake:blob=fake_default_tls:tls_mod=rnd,dupsid,sni=www.google.com:tcp_ts=-600000:ip_id=zero:repeats=6
+--lua-desync=fakedsplit:pos=1:tcp_ts=-600000:seqovl=620:nofake4:ip_id=zero:repeats=5
+--new
+
+--name=Domain-TLS --filter-tcp=80,443 --hostlist=<LIST:fs_general> <HOSTLIST_NOAUTO> --import=ips --hostlist-exclude=<LIST:fs_exclude>
+--payload=tls_client_hello
+--lua-desync=fake:blob=stun2:tcp_ts=-600000:repeats=6
+--lua-desync=fake:blob=tls_google2:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--payload=http_req
+--lua-desync=fake:blob=tls_sferum:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--new
+
+--name=IP-Quic --filter-udp=443 --ipset=<LIST:fs_ips> --import=hosts
+--payload=quic_initial
+--lua-desync=fake:blob=quic_google:repeats=6
+--new
+
+--name=IP-TLS --filter-tcp=80,443,8443 --ipset=<LIST:fs_ips> --import=hosts
+--payload=tls_client_hello
+--lua-desync=fake:blob=stun2:tcp_ts=-600000:repeats=6
+--lua-desync=fake:blob=tls_google2:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--payload=http_req
+--lua-desync=fake:blob=tls_sferum:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--new
+
+--name=GameFilter-TCP --filter-tcp=1024-65535 --import=ips
+--out-range=-n4
+--payload=tls_client_hello
+--lua-desync=fake:blob=stun2:tcp_ts=-600000:repeats=6
+--lua-desync=fake:blob=tls_google2:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--payload=http_req
+--lua-desync=fake:blob=tls_sferum:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--payload=unknown
+--lua-desync=fake:blob=stun2:tcp_ts=-600000:repeats=6:payload=all
+--lua-desync=fake:blob=tls_google2:tcp_ts=-600000:repeats=6:payload=all
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6:payload=all
+--new
+
+--name=GameFilter-UDP --filter-udp=1024-65535 --import=ips
+--out-range=-n3
+--payload=all
+--lua-desync=fake:blob=ACTIVE_GAME:repeats=12:payload=all

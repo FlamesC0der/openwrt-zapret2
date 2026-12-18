@@ -97,7 +97,7 @@ return view.extend({
 		o.default = 'donttouch';
 
 		o = s.taboption('general', form.Flag, 'disable_ipv6', _('Disable IPv6'),
-			_('Do not process IPv6 traffic. Enable only if your ISP gives you a working IPv6 connection and you need it processed too.'));
+			_('Clear this checkbox to process IPv6 traffic as well as IPv4.'));
 		o.default = '1';
 		o.rmempty = false;
 
@@ -141,7 +141,7 @@ return view.extend({
 		o.optional = true;
 
 		o = s.taboption('nfqws', form.Value, 'nfqws2_ports_tcp_keepalive', _('TCP ports without packet limit'),
-			_('Needed only for stateless DPI that inspects every packet (typically plain HTTP). CPU hungry: enable with care.'));
+			_('Queues all outgoing packets on these TCP ports. An empty field uses the preset value. YouTube WS uses port 443 and can increase CPU load.'));
 		o.optional = true;
 		o.validate = validatePorts;
 

@@ -19,8 +19,74 @@ msgstr "HTTPS (TLS 1.3)"
 msgid "QUIC (HTTP/3)"
 msgstr "QUIC (HTTP/3)"
 
+msgid "Testing"
+msgstr "Идёт проверка"
+
+msgid "Completed"
+msgstr "Завершено"
+
+msgid "Waiting"
+msgstr "Ожидание"
+
+msgid "Unsupported by curl"
+msgstr "Недоступно в curl"
+
+msgid "Incomplete"
+msgstr "Не завершено"
+
+msgid "Stopped"
+msgstr "Остановлено"
+
+msgid "Finishing the test"
+msgstr "Завершение подбора"
+
+msgid "Checking DNS"
+msgstr "Проверка DNS"
+
+msgid "Preparing tests"
+msgstr "Подготовка проверок"
+
+msgid "Attempts"
+msgstr "Попыток"
+
+msgid "Elapsed"
+msgstr "Прошло времени"
+
+msgid "%d of %d checks completed"
+msgstr "Выполнено проверок — %d из %d"
+
+msgid "Completed checks"
+msgstr "Выполненные проверки"
+
+msgid "Options copied."
+msgstr "Параметры скопированы."
+
+msgid "Copy the selected options manually."
+msgstr "Скопируйте выделенные параметры вручную."
+
+msgid "Copy options"
+msgstr "Скопировать параметры"
+
+msgid "More working options (%d)"
+msgstr "Ещё рабочие варианты (%d)"
+
+msgid "Works without bypass"
+msgstr "Открывается без обхода"
+
+msgid "No match"
+msgstr "Вариант не найден"
+
+msgid "Test aborted"
+msgstr "Проверка прервана"
+
+msgid "Enter domain names separated by spaces, without URLs or ports."
+msgstr "Укажите домены через пробел без протокола, пути и порта."
+
 msgid "Select at least one test."
 msgstr "Выберите хотя бы один тест."
+
+msgid "Wait for diagnostics to finish."
+msgstr "Дождитесь окончания диагностики."
 
 msgid "Cannot start the test: %s"
 msgstr "Не удалось запустить тест: %s"
@@ -28,50 +94,74 @@ msgstr "Не удалось запустить тест: %s"
 msgid "already running?"
 msgstr "уже запущен?"
 
+msgid "Could not stop the test."
+msgstr "Не удалось остановить проверку."
+
+msgid "Skipped because curl lacks support for %s."
+msgstr "Проверка %s пропущена из-за отсутствия поддержки в curl."
+
+msgid "Only part of the summary fits. Test fewer domains at a time."
+msgstr "Отображается часть результатов. Сократите число доменов и повторите тест."
+
+msgid "Could not restart zapret2. Check the service status."
+msgstr "Не удалось снова запустить zapret2. Проверьте состояние службы."
+
+msgid "Strategy test results"
+msgstr "Результаты подбора"
+
+msgid "Options that worked for the most domains are listed first. Your active preset is unchanged."
+msgstr "Сначала показаны варианты, сработавшие для большего числа доменов. Активная стратегия не меняется."
+
+msgid "Open presets"
+msgstr "Открыть пресеты"
+
+msgid "No results. Check the test log."
+msgstr "Нет результатов. Проверьте журнал теста."
+
 msgid "(no output yet)"
 msgstr "(вывода пока нет)"
-
-msgid "Running..."
-msgstr "Выполняется..."
 
 msgid "Idle"
 msgstr "Не выполняется"
 
+msgid "Running..."
+msgstr "Выполняется..."
+
+msgid "No results"
+msgstr "Нет результатов"
+
 msgid "veryquick - the fastest check"
-msgstr "veryquick — самая быстрая проверка"
+msgstr "Минимальная проверка"
 
 msgid "quick - find something that works, fast"
-msgstr "quick — быстро найти хоть что-то рабочее"
+msgstr "Быстрый поиск рабочего варианта"
 
 msgid "standard - more variants"
-msgstr "standard — больше вариантов"
+msgstr "Стандартный поиск"
 
 msgid "force - everything, even if the site already works"
-msgstr "force — всё подряд, даже если сайт уже открывается"
+msgstr "Полный перебор всех вариантов"
 
 msgid "Start test"
-msgstr "Запустить тест"
+msgstr "Начать подбор"
 
 msgid "Stop"
 msgstr "Остановить"
 
+msgid "Test log"
+msgstr "Журнал проверки"
+
 msgid "Zapret2: strategy test"
 msgstr "Zapret2: подбор стратегии"
 
-msgid "Runs blockcheck2.sh from zapret2: it tries different strategies against the chosen domains and reports which of them work with your ISP."
-msgstr "Запускает blockcheck2.sh из zapret2: перебирает стратегии для выбранных доменов и показывает, какие из них работают у вашего провайдера."
-
-msgid "While the test is running, the zapret2 service is stopped (and started again afterwards). The test takes from minutes to over an hour."
-msgstr "Пока идёт тест, сервис zapret2 остановлен (после теста он запускается снова). Тест длится от нескольких минут до часа и дольше."
-
-msgid "When it finishes, look for the SUMMARY section at the end of the log: the working options can be put into your own preset on the Presets page."
-msgstr "По окончании найдите раздел SUMMARY в конце лога: рабочие параметры можно оформить как свой пресет на странице «Пресеты»."
+msgid "Enter domains separated by spaces. Blockcheck2 tests nfqws2 options for each protocol on your connection."
+msgstr "Укажите домены через пробел. Blockcheck2 проверит параметры nfqws2 для каждого протокола в вашей сети."
 
 msgid "Domains"
 msgstr "Домены"
 
 msgid "Scan level"
-msgstr "Уровень сканирования"
+msgstr "Глубина поиска"
 
 msgid "IP version"
 msgstr "Версия IP"
@@ -79,8 +169,8 @@ msgstr "Версия IP"
 msgid "Tests"
 msgstr "Проверки"
 
-msgid "Output"
-msgstr "Вывод"
+msgid "While the test is running, the zapret2 service is stopped (and started again afterwards). The test takes from minutes to over an hour."
+msgstr "Проверка временно остановит zapret2 и займёт от нескольких минут до часа и дольше. После проверки служба возобновит работу."
 
 msgid "Self-check"
 msgstr "Самопроверка"
@@ -106,9 +196,6 @@ msgstr "Не обнаружено"
 msgid "Skipped"
 msgstr "Пропущено"
 
-msgid "Waiting"
-msgstr "Ожидание"
-
 msgid "Yes"
 msgstr "Да"
 
@@ -120,6 +207,9 @@ msgstr "Неизвестно"
 
 msgid "Checking"
 msgstr "Проверяется"
+
+msgid "Wait for the strategy test to finish."
+msgstr "Дождитесь окончания подбора стратегии."
 
 msgid "Cannot start the check: %s"
 msgstr "Не удалось запустить проверку: %s"
@@ -565,6 +655,9 @@ msgstr "Удалить ваш пресет «%s»?"
 msgid "Cannot start the download (already running?)"
 msgstr "Не удалось запустить загрузку (уже выполняется?)"
 
+msgid "TCP ports without packet limit"
+msgstr "TCP-порты без ограничения пакетов"
+
 msgid "Use"
 msgstr "Включить"
 
@@ -589,6 +682,15 @@ msgstr "Списки: %s"
 msgid "Source: %s"
 msgstr "Источник: %s"
 
+msgid "%d of %d presets"
+msgstr "Показано %d из %d"
+
+msgid "Search by name, id or description"
+msgstr "Поиск по названию, идентификатору или описанию"
+
+msgid "Search presets"
+msgstr "Поиск пресетов"
+
 msgid "Sources:"
 msgstr "Источники:"
 
@@ -607,6 +709,9 @@ msgstr "Пресет — готовый набор параметров nfqws2 (
 msgid "The active preset is applied immediately; if the service is running, nfqws2 is restarted."
 msgstr "Включённый пресет применяется сразу; если сервис запущен, nfqws2 перезапускается."
 
+msgid "Find a strategy"
+msgstr "Подобрать стратегию"
+
 msgid "Download presets"
 msgstr "Скачать пресеты"
 
@@ -616,8 +721,8 @@ msgstr "Пресет может содержать Lua-код, выполняе�
 msgid "Preset file format"
 msgstr "Формат файла пресета"
 
-msgid "A preset is a text file. Header lines have the form \"#@key: value\": name, description, description.ru, tcp_ports, udp_ports (ports redirected to nfqws2), and optionally tcp_pkt_out, tcp_pkt_in, udp_pkt_out, udp_pkt_in."
-msgstr "Пресет — текстовый файл. Строки заголовка имеют вид «#@ключ: значение»: name, description, description.ru, tcp_ports, udp_ports (порты, перенаправляемые в nfqws2) и, при необходимости, tcp_pkt_out, tcp_pkt_in, udp_pkt_out, udp_pkt_in."
+msgid "A preset is a text file. Header lines have the form \"#@key: value\": name, description, description.ru, tcp_ports, udp_ports (ports redirected to nfqws2), and optionally tcp_ports_keepalive, tcp_pkt_out, tcp_pkt_in, udp_pkt_out, udp_pkt_in."
+msgstr "Пресет — текстовый файл. Строки заголовка имеют вид «#@ключ: значение». Укажите name, description, description.ru, tcp_ports, udp_ports (порты для nfqws2) и при необходимости tcp_ports_keepalive, tcp_pkt_out, tcp_pkt_in, udp_pkt_out, udp_pkt_in."
 
 msgid "All other lines (except comments starting with #) are nfqws2 options. Placeholders: <HOSTLIST> and <HOSTLIST_NOAUTO> (replaced according to the filter mode), <LIST:name> (path of your list \"name\", see the Lists page), <BASE> (zapret2 files, e.g. <BASE>/files/fake/stun.bin). An option cannot contain spaces: put Lua code into a file and pass it as --lua-init=@<RW>/lua/file.lua (<RW> is /etc/zapret2)."
 msgstr "Все остальные строки (кроме комментариев, начинающихся с #) — параметры nfqws2. Подстановки: <HOSTLIST> и <HOSTLIST_NOAUTO> (заменяются в соответствии с режимом фильтрации), <LIST:имя> (путь к вашему списку «имя», см. страницу «Списки»), <BASE> (файлы zapret2, например <BASE>/files/fake/stun.bin). Параметр не может содержать пробелов: Lua-код положите в файл и передайте как --lua-init=@<RW>/lua/файл.lua (<RW> — это /etc/zapret2)."
@@ -715,8 +820,8 @@ msgstr "hardware"
 msgid "Disable IPv6"
 msgstr "Отключить IPv6"
 
-msgid "Do not process IPv6 traffic. Enable only if your ISP gives you a working IPv6 connection and you need it processed too."
-msgstr "Не обрабатывать IPv6-трафик. Снимите флажок, только если провайдер даёт рабочий IPv6 и его тоже нужно обрабатывать."
+msgid "Clear this checkbox to process IPv6 traffic as well as IPv4."
+msgstr "Снимите флажок, чтобы zapret2 обрабатывал трафик IPv6."
 
 msgid "Disable IPv4"
 msgstr "Отключить IPv4"
@@ -754,11 +859,8 @@ msgstr "UDP: пакетов к серверу"
 msgid "UDP: packets from the server"
 msgstr "UDP: пакетов от сервера"
 
-msgid "TCP ports without packet limit"
-msgstr "TCP-порты без ограничения пакетов"
-
-msgid "Needed only for stateless DPI that inspects every packet (typically plain HTTP). CPU hungry: enable with care."
-msgstr "Нужно только против DPI без состояния, проверяющего каждый пакет (обычно обычный HTTP). Сильно нагружает CPU: включайте осторожно."
+msgid "Queues all outgoing packets on these TCP ports. An empty field uses the preset value. YouTube WS uses port 443 and can increase CPU load."
+msgstr "Все исходящие пакеты на этих TCP-портах попадают в очередь. Если поле пустое, действует настройка пресета. YouTube WS использует порт 443 и может увеличить нагрузку на процессор."
 
 msgid "UDP ports without packet limit"
 msgstr "UDP-порты без ограничения пакетов"
@@ -940,6 +1042,24 @@ msgstr "Дополнительная конфигурация"
 msgid "Raw lines appended to the generated zapret2 config (shell syntax, VAR=\"value\"). Use it for variables that have no field here, e.g. IPSET_OPT or IP2NET_OPT4. Careful: wrong syntax prevents the service from starting."
 msgstr "Строки, дописываемые как есть в сгенерированный конфиг zapret2 (синтаксис shell, VAR=\"значение\"). Для переменных, у которых нет поля здесь, например IPSET_OPT или IP2NET_OPT4. Осторожно: ошибка в синтаксисе не даст сервису запуститься."
 
+msgid "Update the empty Flowseal lists on the Lists page (%s)."
+msgstr "Обновите пустые списки Flowseal (%s) на вкладке «Списки»."
+
+msgid "Custom nfqws2 ports override this preset (%s). Clear the overrides to use its ports."
+msgstr "Вручную заданные порты nfqws2 (%s) заменяют порты пресета. Очистите соответствующие поля, чтобы вернуть порты пресета."
+
+msgid "The firewall restricts traffic to the IP list. Select Everything to test the full Flowseal preset."
+msgstr "Межсетевой экран пропускает в zapret2 только адреса из списка IP. Для проверки Flowseal выберите режим «Всё»."
+
+msgid "Flow offloading can bypass nfqws2. Try disabling it in Network → Firewall while testing."
+msgstr "Из-за ускорения потоков (Flow offloading) трафик может идти в обход nfqws2. На время проверки отключите ускорение в разделе «Сеть → Межсетевой экран»."
+
+msgid "An IPv6 default route is present. Clear “Disable IPv6” in Zapret2 settings to process this traffic."
+msgstr "Есть маршрут по умолчанию для IPv6. Чтобы обрабатывать этот трафик, снимите флажок «Отключить IPv6» в настройках Zapret2."
+
+msgid "Check Flowseal settings"
+msgstr "Проверьте настройки Flowseal"
+
 msgid "Only the sites from the \"Through zapret\" list (and downloaded lists) go through zapret."
 msgstr "Через zapret идут только сайты из списка «Через zapret» (и скачанных списков)."
 
@@ -1039,6 +1159,9 @@ msgstr "не найден"
 msgid "Change strategy"
 msgstr "Сменить стратегию"
 
+msgid "Strategy test"
+msgstr "Подбор стратегии"
+
 msgid "What goes through zapret"
 msgstr "Что идёт через zapret"
 
@@ -1101,7 +1224,4 @@ msgstr "Обход блокировок на основе DPI с помощью 
 
 msgid "Status"
 msgstr "Состояние"
-
-msgid "Strategy test"
-msgstr "Подбор стратегии"
 

@@ -19,7 +19,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 OPENWRT_VERSION="stable"          # stable | oldstable | 25.12.6 | 24.10.8 | ...
 TARGET="x86/64"                   # target/subtarget роутера, см. https://downloads.openwrt.org
-ZAPRET_VERSION=""                 # пусто = версия, закреплённая в zapret2/Makefile; latest | 1.0.7 | ...
+ZAPRET_VERSION=""                 # пусто = версия, закреплённая в zapret2/Makefile; latest | 1.0.9 | ...
 OUT_DIR="$ROOT/out"
 WORK_DIR="${WORK_DIR:-$ROOT/.build}"
 JOBS=""
@@ -35,7 +35,7 @@ usage() {
                                    примеры: x86/64, mediatek/filogic, ath79/generic,
                                    ramips/mt7621, rockchip/armv8, bcm27xx/bcm2711
   -v, --openwrt <версия>           stable (по умолчанию), oldstable или конкретная: 25.12.6, 24.10.8
-  -z, --zapret-version <версия>    версия zapret2: latest или номер (1.0.7).
+  -z, --zapret-version <версия>    версия zapret2: latest или номер (1.0.9).
                                    По умолчанию - закреплённая в zapret2/Makefile (проверенная).
   -o, --out <каталог>              куда положить готовые пакеты (по умолчанию: out/)
   -j, --jobs <N>                   число параллельных задач make (по умолчанию: число ядер)
@@ -188,15 +188,19 @@ fi
 
 [ "$(uname -s)" = Linux ] || die "SDK OpenWrt работает только в Linux. Запустите с --docker."
 [ "$(id -u)" != 0 ] || die "не запускайте сборку от root (OpenWrt это не любит); используйте обычного пользователя"
-for c in curl tar make gcc git python3 awk; do need "$c"; done
+for c in curl tar make gcc git python3 awk flock; do need "$c"; done
 [ -n "$JOBS" ] || JOBS="$(nproc 2>/dev/null || echo 2)"
 
 # 1-2. версия OpenWrt и SDK
 resolve_openwrt_version
 log "OpenWrt $OPENWRT_VERSION, платформа $TARGET"
+SDK_DIR="$WORK_DIR/sdk-$OPENWRT_VERSION-$(printf '%s' "$TARGET" | tr / -)"
+# Файл блокировки лежит рядом с SDK, чтобы --clean не удалил его во время сборки.
+mkdir -p "$WORK_DIR"
+exec 9>"$SDK_DIR.lock"
+flock -n 9 || die "SDK $OPENWRT_VERSION для $TARGET уже занят другой сборкой. Дождитесь её завершения."
 fetch_sdk
 
-SDK_DIR="$WORK_DIR/sdk-$OPENWRT_VERSION-$(printf '%s' "$TARGET" | tr / -)"
 [ "$CLEAN" = 1 ] && rm -rf "$SDK_DIR"
 if [ ! -d "$SDK_DIR" ]; then
 	log "Распаковываю SDK"
@@ -251,8 +255,14 @@ resolve_zapret_version() {
 }
 resolve_zapret_version
 
-# 5. feeds: base (libmnl, libnfnetlink, zlib, libcap, ca-bundle), packages (libnetfilter-queue,
-#    luajit, curl) и luci (luci.mk, luci-base). Ставим только нужные пакеты - зависимости подтянутся сами.
+# 5. В SDK нужны библиотеки для линковки, заголовки libcap и инструменты LuCI.
+# Ранние версии скрипта ставили curl в SDK. Его Kconfig в 25.12 создаёт цикл
+# libcurl -> LIBCURL_LDAP -> libcurl. Убираем только ссылку, созданную feeds.
+curl_link=package/feeds/packages/curl
+if [ -L "$curl_link" ] && [ "$(readlink "$curl_link")" = ../../../feeds/packages/net/curl ]; then
+	unlink "$curl_link"
+fi
+
 log "Обновляю feeds (base, packages, luci)"
 # В SDK 24.10 feed base закреплён тегом (src-git-full ...;v24.10.8). При повторном запуске
 # git pull в detached HEAD печатает "You are not currently on a branch ... failed". Это безобидно,
@@ -264,24 +274,36 @@ else
 	./scripts/feeds update base packages luci
 fi
 # lua и csstidy - host-инструменты, которые требует luci.mk при сборке luci-приложений.
-./scripts/feeds install libnetfilter-queue libnfnetlink libmnl zlib libcap luajit curl ca-bundle \
+./scripts/feeds install libnetfilter-queue libnfnetlink libmnl zlib libcap luajit \
 	luci-base lua csstidy
 
-# 6. конфигурация и сборка
-cat >> .config <<'EOF'
+# 6. Не наследуем выбор всех пакетов предыдущей сборки. Язык задаём явно,
+# потому что пакет перевода выбирается через скрытую настройку LuCI.
+cat > .config <<'EOF'
+# CONFIG_ALL is not set
+# CONFIG_ALL_KMODS is not set
+# CONFIG_ALL_NONSHARED is not set
+CONFIG_PACKAGE_libcap=m
 CONFIG_PACKAGE_zapret2=m
 CONFIG_PACKAGE_luci-app-zapret2=m
+CONFIG_LUCI_LANG_ru=y
 CONFIG_PACKAGE_luci-i18n-zapret2-ru=m
 EOF
 make defconfig >/dev/null
 
+for p in zapret2 luci-app-zapret2 luci-i18n-zapret2-ru; do
+	grep -Eq "^CONFIG_PACKAGE_$p=[my]$" .config || die "SDK не выбрал пакет $p для $TARGET. Проверьте feeds и зависимости."
+done
+
 MAKE_V=""
 [ "$VERBOSE" = 1 ] && MAKE_V="V=s"
 
+# LuCI зависит от zapret2. Две цели верхнего уровня запустили бы два независимых
+# подчинённых make, способных одновременно упаковывать одни и те же зависимости.
 log "Собираю (исходники zapret2 скачиваются автоматически)"
-if ! make package/zapret2/compile package/luci-app-zapret2/compile -j"$JOBS" $MAKE_V; then
+if ! make package/luci-app-zapret2/compile -j"$JOBS" $MAKE_V; then
 	warn "сборка не удалась; повторяю в один поток с подробным выводом, чтобы показать ошибку"
-	make package/zapret2/compile package/luci-app-zapret2/compile -j1 V=s
+	make package/luci-app-zapret2/compile -j1 V=s
 fi
 
 # 7. результат

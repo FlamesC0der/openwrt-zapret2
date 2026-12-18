@@ -92,6 +92,32 @@ function listTitle(l) {
 	return l.title || l.id;
 }
 
+function flowsealWarnings(st) {
+	var fs = st.flowseal;
+	if (!fs || !st.running)
+		return '';
+
+	var warnings = [];
+	if (fs.missing.length)
+		warnings.push(_('Update the empty Flowseal lists on the Lists page (%s).').format(fs.missing.join(', ')));
+	if (fs.overrides.length)
+		warnings.push(_('Custom nfqws2 ports override this preset (%s). Clear the overrides to use its ports.').format(fs.overrides.join(', ')));
+	if (st.mode_filter === 'ipset')
+		warnings.push(_('The firewall restricts traffic to the IP list. Select Everything to test the full Flowseal preset.'));
+	if (fs.offload)
+		warnings.push(_('Flow offloading can bypass nfqws2. Try disabling it in Network → Firewall while testing.'));
+	if (fs.skips_ipv6)
+		warnings.push(_('An IPv6 default route is present. Clear “Disable IPv6” in Zapret2 settings to process this traffic.'));
+	if (!warnings.length)
+		return '';
+
+	return h('div', { 'class': 'alert-message warning', 'style': 'margin-top:1em;overflow-wrap:anywhere' }, [
+		icons.label('alert', _('Check Flowseal settings'), 18),
+		h('ul', { 'style': 'margin:.5em 0 0 1.3em;list-style:disc' },
+			warnings.map(function(message) { return h('li', message); }))
+	]);
+}
+
 function modeTitle(mode) {
 	switch (mode) {
 	case 'none':         return _('Everything');
@@ -104,7 +130,7 @@ function modeTitle(mode) {
 
 function modeIcon(mode) {
 	switch (mode) {
-	case 'hostlist':     return 'list';
+	case 'hostlist':     return 'filter';
 	case 'autohostlist': return 'zap';
 	case 'ipset':        return 'network';
 	}
@@ -131,12 +157,13 @@ function updateError(code) {
 	return _('The update check failed (%s).').format(code);
 }
 
-function card(icon, title, body, link) {
+function card(icon, color, title, body, link) {
 	return h('div', {
-		'style': 'border-radius:8px;padding:.8em 1em;border:1px solid rgba(128,128,128,.4);display:flex;gap:.8em;align-items:flex-start'
+		'style': 'border-radius:10px;padding:.9em 1em;border:1px solid ' + icons.colors.line + ';display:flex;gap:.8em;align-items:flex-start'
 	}, [
-		h('div', { 'style': 'opacity:.75;padding-top:.15em' }, [ icons.icon(icon, 26) ]),
-		h('div', {}, [
+		h('div', { 'style': 'display:flex;padding:.5em;border-radius:9px;color:' + icons.ink(color) + ';background:' + color + '16' },
+			[ icons.icon(icon, 22) ]),
+		h('div', { 'style': 'min-width:0;overflow-wrap:anywhere' }, [
 			h('div', { 'style': 'opacity:.7;font-size:90%' }, [ title ]),
 			h('div', { 'style': 'font-size:115%;font-weight:bold;margin:.15em 0' }, body),
 			link || ''
@@ -253,13 +280,13 @@ return view.extend({
 		]));
 
 		return h('div', {
-			'style': 'border-radius:8px;padding:.8em 1em;border:1px solid rgba(128,128,128,.4);margin-top:1em'
+			'style': 'border-radius:10px;padding:.8em 1em;border:1px solid ' + icons.colors.line + ';margin-top:1em'
 		}, [ h('div', { 'style': 'opacity:.7;font-size:90%;margin-bottom:.3em' }, icons.label('download', _('Updates'), 16)) ].concat(rows));
 	},
 
 	update: function(st, log) {
 		var self = this;
-		var running = st.running;
+		var running = st.running && st.daemons.some(function(d) { return d.name === 'nfqws2' && d.running; });
 		var on = st.on;
 		var user = st.lists.filter(function(l) { return l.id === 'user'; })[0] || {};
 		var excl = st.lists.filter(function(l) { return l.id === 'exclude'; })[0] || {};
@@ -285,12 +312,12 @@ return view.extend({
 		}
 
 		var banner = h('div', {
-			'style': 'border-radius:10px;padding:1.1em 1.3em;color:#fff;background:linear-gradient(135deg,' + color + ',' + color + 'cc);' +
+			'style': 'border-radius:12px;padding:1.2em 1.3em;color:#fff;background:linear-gradient(110deg,#162f48,' + color + ');' +
 				'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.9em'
 		}, [
-			h('div', { 'style': 'display:flex;align-items:center;gap:.9em' }, [
+			h('div', { 'style': 'display:flex;align-items:center;gap:.9em;min-width:0;overflow-wrap:anywhere' }, [
 				h('div', {
-					'style': 'width:3.4em;height:3.4em;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center'
+					'style': 'flex:none;width:3.4em;height:3.4em;border-radius:12px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center'
 				}, [ icons.icon(shield, 32) ]),
 				h('div', {}, [
 					h('div', { 'style': 'font-size:140%;font-weight:bold' }, title),
@@ -315,19 +342,22 @@ return view.extend({
 		var cards = h('div', {
 			'style': 'display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:.8em;margin-top:1em'
 		}, [
-			card('sliders', _('Strategy'),
+			card('layers', icons.colors.lua, _('Strategy'),
 				st.preset.found ? [ st.preset.name ] : [ badge(_('not found'), COLOR_WARN, 'alert') ],
-				h('a', { 'href': L.url('admin', 'services', 'zapret2', 'presets') }, _('Change strategy'))),
-			card(modeIcon(st.mode_filter), _('What goes through zapret'),
+				h('div', { 'style': 'display:flex;gap:.3em 1em;flex-wrap:wrap' }, [
+					h('a', { 'href': L.url('admin', 'services', 'zapret2', 'presets') }, _('Change strategy')),
+					h('a', { 'href': L.url('admin', 'services', 'zapret2', 'blockcheck') }, [ icons.label('search', _('Strategy test'), 15) ])
+				])),
+			card(modeIcon(st.mode_filter), icons.colors.info, _('What goes through zapret'),
 				[ modeTitle(st.mode_filter) ],
 				h('div', {}, [
 					h('div', { 'style': 'opacity:.75;font-size:90%;margin:.2em 0' }, modeText(st.mode_filter)),
 					h('a', { 'href': L.url('admin', 'services', 'zapret2', 'lists') }, _('Change'))
 				])),
-			card('list', _('Lists'),
+			card('list', COLOR_OK, _('Lists'),
 				[ _('%d through zapret · %d bypass').format(user.lines || 0, excl.lines || 0) ],
 				h('a', { 'href': L.url('admin', 'services', 'zapret2', 'lists') }, _('Edit lists'))),
-			card('activity', _('Diagnostics'),
+			card('activity', icons.colors.info, _('Diagnostics'),
 				[ _('TCP 16-20 blocking') ],
 				h('a', { 'href': L.url('admin', 'services', 'zapret2', 'diagnostics') }, _('Run the check')))
 		]);
@@ -388,7 +418,7 @@ return view.extend({
 		]);
 		details.addEventListener('toggle', function() { self.detailsOpen = details.open; });
 
-		dom.content(this.container, [ banner, cards, this.updateBox(st), details ]);
+		dom.content(this.container, [ banner, flowsealWarnings(st), cards, this.updateBox(st), details ]);
 		logbox.scrollTop = logbox.scrollHeight;
 	},
 
@@ -401,7 +431,7 @@ return view.extend({
 		poll.add(L.bind(this.refresh, this), 5);
 
 		return h('div', {}, [
-			h('h2', icons.label('shield-check', _('Zapret2'), 26)),
+			h('h2', icons.heading('shield', _('Zapret2'))),
 			h('div', { 'class': 'cbi-map-descr' },
 				_('Bypass of DPI-based blocking with nfqws2 and Lua strategies. Pick a strategy on the Presets page.')),
 			this.container

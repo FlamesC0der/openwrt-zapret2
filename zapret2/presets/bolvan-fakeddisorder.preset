@@ -1,0 +1,9 @@
+#@name: bol-van · Faked disorder
+#@description: Reverse TCP segment order with MD5 fakes and fragment QUIC at byte 32.
+#@description.ru: Обратный порядок сегментов TCP с MD5-фейками и фрагментация QUIC на позиции 32.
+#@tcp_ports: 80,443
+#@udp_ports: 443
+# bol-van/zapret2 v1.0.9 · blockcheck2.d/standard/30-faked.sh, 90-quic.sh
+--filter-tcp=80 --filter-l7=http <HOSTLIST> --payload=http_req --lua-desync=fakeddisorder:pos=method+2:tcp_md5 --new
+--filter-tcp=443 --filter-l7=tls <HOSTLIST> --payload=tls_client_hello --lua-desync=fakeddisorder:pos=midsld:tcp_md5 --new
+--filter-udp=443 --filter-l7=quic <HOSTLIST_NOAUTO> --payload=quic_initial --lua-desync=send:ipfrag:ipfrag_pos_udp=32 --lua-desync=drop

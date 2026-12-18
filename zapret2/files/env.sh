@@ -21,7 +21,10 @@ export ZAPRET_BASE ZAPRET_RW ZAPRET_CONFIG
 
 # первичное создание каталогов и файлов (аналог default_files() из upstream)
 zapret_init_dirs()
-{
+(
+	# При вызове из LuCI возможна umask 077. Демону после смены UID
+	# нужен доступ к каталогам и чтение стандартных списков.
+	umask 022
 	mkdir -p "$ZAPRET_RW/ipset" "$ZAPRET_RW/lists" "$ZAPRET_RW/presets/user" \
 		"$ZAPRET_RW/presets/downloaded" "$ZAPRET_RW/init.d/openwrt/custom.d"
 	[ -f "$ZAPRET_RW/ipset/zapret-hosts-user-exclude.txt" ] ||
@@ -30,7 +33,10 @@ zapret_init_dirs()
 		echo nonexistent.domain >>"$ZAPRET_RW/ipset/zapret-hosts-user.txt"
 	[ -f "$ZAPRET_RW/ipset/zapret-hosts-user-ipban.txt" ] ||
 		: >"$ZAPRET_RW/ipset/zapret-hosts-user-ipban.txt"
-}
+	# В режиме autohostlist первый <HOSTLIST_NOAUTO> читает файл ещё до --hostlist-auto.
+	[ -f "$ZAPRET_RW/ipset/zapret-hosts-auto.txt" ] ||
+		: >>"$ZAPRET_RW/ipset/zapret-hosts-auto.txt"
+)
 
 # --- пресеты -------------------------------------------------------------------
 #
@@ -89,16 +95,51 @@ zapret_list_guard()
 	printf '%s\n' "$ph" >>"$1" && chmod 0644 "$1"
 }
 
+# Снимок из той же версии Flowseal, что и пресеты. У списков, созданных
+# пользователем с другим URL или без URL, нет автоматической подмены.
+zapret_flowseal_url()
+{
+	case "$1" in
+		fs_general|fs_google|fs_exclude)
+			echo "https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-${1#fs_}.txt" ;;
+		*) return 1 ;;
+	esac
+}
+
+zapret_seed_flowseal_list()
+{
+	local id="$1" src="$ZAPRET_BASE/files/flowseal/lists/$1.txt" dst="$ZAPRET_RW/lists/$1.txt" url
+	[ -s "$src" ] || return 0
+	# Обновление с версии, где после неудачной загрузки оставалась заглушка.
+	if [ -f "$dst" ] && grep -qvE '^[[:space:]]*(nonexistent\.domain|#.*)?[[:space:]]*$' "$dst"; then
+		return 0
+	fi
+	url="$(zapret_flowseal_url "$id")" || return 0
+	if uci -q get "$ZAPRET_UCI.$id" >/dev/null; then
+		[ "$(uci -q get "$ZAPRET_UCI.$id.url")" = "$url" ] || return 0
+	fi
+	cp "$src" "$dst.seed.$$" && chmod 0644 "$dst.seed.$$" && mv -f "$dst.seed.$$" "$dst" ||
+		rm -f "$dst.seed.$$"
+}
+
 # nfqws2 не стартует, если файл листа из --hostlist/--ipset отсутствует; include-списки заодно не оставляем пустыми.
 # Строки-комментарии пресета (#...) не учитываются: в них бывают примеры с <LIST:...>.
 zapret_preset_lists_ensure()
 {
-	local id body
-	mkdir -p "$ZAPRET_RW/lists"
+	local id body file
+	(umask 022; mkdir -p "$ZAPRET_RW/lists")
 	body="$(sed -e '/^[[:space:]]*#/d' "$1" 2>/dev/null)"
 	printf '%s\n' "$body" | grep -o '<LIST:[a-z0-9_-]*>' | sed 's/<LIST:\(.*\)>/\1/' | sort -u |
 		while read -r id; do
-			[ -f "$ZAPRET_RW/lists/$id.txt" ] || : >"$ZAPRET_RW/lists/$id.txt"
+			case "$1" in
+				"$ZAPRET_BASE"/presets/general*.preset) zapret_seed_flowseal_list "$id" ;;
+			esac
+			file="$ZAPRET_RW/lists/$id.txt"
+			[ -f "$file" ] || : >>"$file"
+			# nfqws2 повторно открывает и пустые исключения после смены UID.
+			# Исправляем также списки от старых версий. Не трогаем ссылки и
+			# не перезаписываем метаданные файлов с уже правильными правами.
+			find "$file" -maxdepth 0 -type f ! -perm 0644 -exec chmod 0644 {} \;
 		done
 	printf '%s\n' "$body" | grep -o -e '--hostlist=<LIST:[a-z0-9_-]*>' | sed 's/.*<LIST:\(.*\)>/\1/' | sort -u |
 		while read -r id; do
@@ -235,6 +276,7 @@ zapret_gen_config()
 			[ -n "$body" ] && _zapret_emit NFQWS2_OPT "$body"
 			# порты и счётчики пакетов из заголовка пресета, если пользователь не задал свои
 			for _x in "tcp_ports:nfqws2_ports_tcp:NFQWS2_PORTS_TCP" "udp_ports:nfqws2_ports_udp:NFQWS2_PORTS_UDP" \
+				"tcp_ports_keepalive:nfqws2_ports_tcp_keepalive:NFQWS2_PORTS_TCP_KEEPALIVE" \
 				"tcp_pkt_out:nfqws2_tcp_pkt_out:NFQWS2_TCP_PKT_OUT" "tcp_pkt_in:nfqws2_tcp_pkt_in:NFQWS2_TCP_PKT_IN" \
 				"udp_pkt_out:nfqws2_udp_pkt_out:NFQWS2_UDP_PKT_OUT" "udp_pkt_in:nfqws2_udp_pkt_in:NFQWS2_UDP_PKT_IN"; do
 				config_get _v main "$(echo "$_x" | cut -d: -f2)"

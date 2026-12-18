@@ -1,0 +1,101 @@
+#@name: Flowseal · General (ALT) + Games + WS (IPSet any)
+#@description: ALT1 with TCP and UDP Game Filter, IPSet any and YouTube ws-disorder. High CPU load. Requires client TCP timestamps.
+#@description.ru: ALT1 с Game Filter TCP и UDP, IPSet any и YouTube ws-disorder. Высокая нагрузка на процессор. Нужны TCP timestamps на клиенте.
+#@tcp_ports: 80,1024-65535
+#@udp_ports: 443,1024-65535
+#@tcp_ports_keepalive: 443
+#@list: fs_general hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-general.txt Flowseal: general list
+#@list: fs_google hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-google.txt Flowseal: Google and YouTube
+#@list: fs_exclude hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-exclude.txt Flowseal: exclusions
+# Flowseal/zapret-discord-youtube @ 25e5ea9 · general (ALT).bat
+# IPSet any: keep the exclusions, omit the include filter in IP and game profiles.
+# Queue all outgoing 443/TCP for wssize_fixer, including ACKs.
+
+--ipcache-hostname=1
+--lua-init=@<BASE>/lua/wssize-retry.lua
+--blob=ACTIVE_DISCORD:@<BASE>/files/flowseal/ACTIVE_DISCORD_UDP.bin
+--blob=ACTIVE_GAME:@<BASE>/files/flowseal/ACTIVE_GAME_UDP.bin
+--blob=quic_google:@<BASE>/files/fake/quic_initial_www_google_com.bin
+--blob=quic_google2:@<BASE>/files/flowseal/quic_initial_www_google_com_2.bin
+--blob=quic_google3:@<BASE>/files/flowseal/quic_initial_www_google_com_3.bin
+--blob=stun2:@<BASE>/files/flowseal/stun2.bin
+--blob=tls_google2:@<BASE>/files/flowseal/tls_clienthello_www_google_com_2.bin
+--blob=tls_sferum:@<BASE>/files/flowseal/tls_clienthello_www_sferum_ru.bin
+
+--template=ips --ipset-exclude-ip=0.0.0.0/8,10.0.0.0/8,100.64.0.0/10,127.0.0.0/8,169.254.0.0/16,172.16.0.0/12,192.168.0.0/16,224.0.0.0/4,240.0.0.0/4,::1/128,::/128,fc00::/7,fe80::/10 --ipset-exclude=<LIST:fs_ip_exclude> --new
+--template=hosts --import=ips --hostlist-exclude=<LIST:fs_exclude> --hostlist-exclude=<RW>/ipset/zapret-hosts-user-exclude.txt --new
+
+--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --import=hosts
+--payload=all --lua-desync=wssize_first_retry --lua-desync=wssize_fixer:wsize=1:scale=1
+--payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero
+--new
+
+--name=Domain-Quic --filter-udp=443 --hostlist=<LIST:fs_general> <HOSTLIST_NOAUTO> --import=ips --hostlist-exclude=<LIST:fs_exclude>
+--payload=quic_initial
+--lua-desync=fake:blob=quic_google2:repeats=4
+--lua-desync=fake:blob=quic_google3:repeats=1
+--lua-desync=send:repeats=1:dir=out
+--new
+
+--name=Discord-Voice --filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun --import=ips
+--payload=discord_ip_discovery,stun
+--lua-desync=fake:blob=ACTIVE_DISCORD:repeats=6
+--lua-desync=fake:blob=quic_google2:repeats=3
+--new
+
+--name=Discord-Media --filter-tcp=2053,2083,2087,2096,8443 --hostlist-domains=discord.media --import=hosts
+--payload=tls_client_hello
+--lua-desync=fake:blob=fake_default_tls:tls_mod=rnd,dupsid,sni=www.google.com:tcp_ts=-600000:ip_id=zero:repeats=5
+--lua-desync=fakedsplit:pos=1:tcp_ts=-600000:nofake4:ip_id=zero:repeats=5
+--new
+
+--name=Youtube --filter-tcp=443 --hostlist=<LIST:fs_google> --import=hosts
+--payload=tls_client_hello
+--lua-desync=fake:blob=fake_default_tls:tls_mod=rnd,dupsid,sni=www.google.com:tcp_ts=-600000:ip_id=zero:repeats=6
+--lua-desync=fakedsplit:pos=1:tcp_ts=-600000:seqovl=620:nofake4:ip_id=zero:repeats=5
+--new
+
+--name=Domain-TLS --filter-tcp=80,443 --hostlist=<LIST:fs_general> <HOSTLIST_NOAUTO> --import=ips --hostlist-exclude=<LIST:fs_exclude>
+--payload=tls_client_hello
+--lua-desync=fake:blob=stun2:tcp_ts=-600000:repeats=6
+--lua-desync=fake:blob=tls_google2:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--payload=http_req
+--lua-desync=fake:blob=tls_sferum:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--new
+
+--name=IP-Quic --filter-udp=443 --import=hosts
+--payload=quic_initial
+--lua-desync=fake:blob=quic_google:repeats=6
+--new
+
+--name=IP-TLS --filter-tcp=80,443,8443 --import=hosts
+--payload=tls_client_hello
+--lua-desync=fake:blob=stun2:tcp_ts=-600000:repeats=6
+--lua-desync=fake:blob=tls_google2:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--payload=http_req
+--lua-desync=fake:blob=tls_sferum:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--new
+
+--name=GameFilter-TCP --filter-tcp=1024-65535 --import=ips
+--out-range=-n4
+--payload=tls_client_hello
+--lua-desync=fake:blob=stun2:tcp_ts=-600000:repeats=6
+--lua-desync=fake:blob=tls_google2:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--payload=http_req
+--lua-desync=fake:blob=tls_sferum:tcp_ts=-600000:repeats=6
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6
+--payload=unknown
+--lua-desync=fake:blob=stun2:tcp_ts=-600000:repeats=6:payload=all
+--lua-desync=fake:blob=tls_google2:tcp_ts=-600000:repeats=6:payload=all
+--lua-desync=fakedsplit:tcp_ts=-600000:repeats=6:payload=all
+--new
+
+--name=GameFilter-UDP --filter-udp=1024-65535 --import=ips
+--out-range=-n3
+--payload=all
+--lua-desync=fake:blob=ACTIVE_GAME:repeats=12:payload=all

@@ -1,0 +1,66 @@
+#@name: Flowseal · General (ALT14)
+#@description: Reverse order for TLS segments with fake sequence and ACK numbers.
+#@description.ru: Обратный порядок сегментов TLS и фейки со смещением sequence и ACK.
+#@tcp_ports: 80,443,2053,2083,2087,2096,8443
+#@udp_ports: 443,19294-19344,50000-50100
+#@list: fs_general hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-general.txt Flowseal: general list
+#@list: fs_google hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-google.txt Flowseal: Google and YouTube
+#@list: fs_exclude hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-exclude.txt Flowseal: exclusions
+# Flowseal/zapret-discord-youtube @ 25e5ea9 · general (ALT14).bat
+# Optional local IP lists: fs_ips (include), fs_ip_exclude (exclude).
+
+--blob=zero4:0x00000000
+--blob=ACTIVE_DISCORD:@<BASE>/files/flowseal/ACTIVE_DISCORD_UDP.bin
+--blob=quic_google2:@<BASE>/files/flowseal/quic_initial_www_google_com_2.bin
+--blob=quic_google3:@<BASE>/files/flowseal/quic_initial_www_google_com_3.bin
+--blob=stun2:@<BASE>/files/flowseal/stun2.bin
+--blob=tls_sochi_park:@<BASE>/files/flowseal/tls_clienthello_sochi_park.bin
+
+--template=ips --ipset-exclude-ip=0.0.0.0/8,10.0.0.0/8,100.64.0.0/10,127.0.0.0/8,169.254.0.0/16,172.16.0.0/12,192.168.0.0/16,224.0.0.0/4,240.0.0.0/4,::1/128,::/128,fc00::/7,fe80::/10 --ipset-exclude=<LIST:fs_ip_exclude> --new
+--template=hosts --import=ips --hostlist-exclude=<LIST:fs_exclude> --hostlist-exclude=<RW>/ipset/zapret-hosts-user-exclude.txt --new
+
+--name=Domain-Quic --filter-udp=443 --hostlist=<LIST:fs_general> <HOSTLIST_NOAUTO> --import=ips --hostlist-exclude=<LIST:fs_exclude>
+--payload=quic_initial
+--lua-desync=fake:blob=quic_google2:repeats=6
+--lua-desync=fake:blob=quic_google3:repeats=1
+--lua-desync=udplen:increment=32:min=1200:max=1300
+--new
+
+--name=Discord-Voice --filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun --import=ips
+--payload=discord_ip_discovery,stun
+--lua-desync=fake:blob=quic_google2:repeats=5
+--lua-desync=fake:blob=ACTIVE_DISCORD:repeats=2
+--new
+
+--name=Discord-Media --filter-tcp=2053,2083,2087,2096,8443 --hostlist-domains=discord.media --import=hosts
+--payload=tls_client_hello
+--lua-desync=fake:blob=fake_default_tls:tls_mod=rnd,dupsid,sni=www.google.com:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=7
+--lua-desync=multidisorder:pos=1,midsld
+--new
+
+--name=Youtube --filter-tcp=443 --hostlist=<LIST:fs_google> --import=hosts
+--payload=tls_client_hello
+--lua-desync=fake:blob=zero4:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=11
+--lua-desync=fake:blob=fake_default_tls:tls_mod=rnd,dupsid,sni=www.google.com:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=7
+--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero
+--new
+
+--name=Domain-TLS --filter-tcp=80,443 --hostlist=<LIST:fs_general> <HOSTLIST_NOAUTO> --import=ips --hostlist-exclude=<LIST:fs_exclude>
+--payload=tls_client_hello,http_req
+--lua-desync=fake:blob=stun2:tcp_seq=-10000:tcp_ack=-66000:repeats=3
+--lua-desync=fake:blob=tls_sochi_park:tcp_seq=-10000:tcp_ack=-66000:repeats=6
+--lua-desync=multidisorder:pos=1,midsld
+--new
+
+--name=IP-Quic --filter-udp=443 --ipset=<LIST:fs_ips> --import=hosts
+--payload=quic_initial
+--lua-desync=fake:blob=quic_google2:repeats=6
+--lua-desync=fake:blob=quic_google3:repeats=1
+--lua-desync=udplen:increment=32:min=1200:max=1300
+--new
+
+--name=IP-TLS --filter-tcp=80,443,8443 --ipset=<LIST:fs_ips> --import=hosts
+--payload=tls_client_hello,http_req
+--lua-desync=fake:blob=stun2:tcp_seq=-10000:tcp_ack=-66000:repeats=3
+--lua-desync=fake:blob=tls_sochi_park:tcp_seq=-10000:tcp_ack=-66000:repeats=6
+--lua-desync=multidisorder:pos=1,midsld

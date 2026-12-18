@@ -114,9 +114,9 @@ function card(icon, color, title, body) {
 	return h('div', {
 		'style': 'display:flex;gap:.9em;align-items:center;border-radius:8px;padding:.9em 1.1em;border:1px solid ' + color + '55;background:' + color + '14'
 	}, [
-		h('div', { 'style': 'color:' + color }, [ icons.icon(icon, 34) ]),
+		h('div', { 'style': 'color:' + icons.ink(color) }, [ icons.icon(icon, 34) ]),
 		h('div', {}, [
-			h('div', { 'style': 'font-weight:bold;font-size:115%;color:' + color }, title),
+			h('div', { 'style': 'font-weight:bold;font-size:115%;color:' + icons.ink(color) }, title),
 			h('div', {}, body)
 		])
 	]);
@@ -135,7 +135,8 @@ return view.extend({
 
 		return callJobStart('diagnose', host || '', timeout, this.compareBox.checked ? '1' : '0').then(function(res) {
 			if (!res || !res.ok) {
-				ui.addNotification(null, h('p', _('Cannot start the check: %s').format((res && res.error) || _('it may be running already'))), 'danger');
+				ui.addNotification(null, h('p', res && res.rc === 3 ? _('Wait for the strategy test to finish.') :
+					_('Cannot start the check: %s').format((res && res.error) || _('it may be running already'))), 'danger');
 				return;
 			}
 			self.starting = true;
@@ -338,7 +339,7 @@ return view.extend({
 		this.resultBox = h('div');
 
 		var controls = h('div', {
-			'style': 'display:flex;flex-wrap:wrap;gap:.8em 1.4em;align-items:center;padding:.8em 1em;border-radius:8px;border:1px solid rgba(128,128,128,.35)'
+			'style': 'display:flex;flex-wrap:wrap;gap:.8em 1.4em;align-items:center;padding:.8em 1em;border-radius:10px;border:1px solid ' + icons.colors.line
 		}, [
 			h('div', {}, [ this.runBtn, this.stopBtn ]),
 			h('label', { 'style': 'display:inline-flex;align-items:center;gap:.4em', 'for': 'zapret2-diag-compare',
@@ -371,7 +372,7 @@ return view.extend({
 		poll.add(L.bind(this.refresh, this), 3);
 
 		return h('div', {}, [
-			h('h2', icons.label('activity', _('Zapret2: diagnostics'), 26)),
+			h('h2', icons.heading('activity', _('Zapret2: diagnostics'))),
 			h('div', { 'class': 'cbi-map-descr' },
 				_('Checks whether your provider cuts TCP connections after 16-20 KB of data (the "TCP 16-20" blocking).')),
 			about, controls, this.resultBox

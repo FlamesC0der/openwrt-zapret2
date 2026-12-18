@@ -1,0 +1,61 @@
+#@name: Flowseal · General + YouTube WS-FAKE
+#@description: Googlevideo TCP window control. Processes all outbound TCP 443 packets, high CPU load.
+#@description.ru: Управление окном TCP для Googlevideo. Обрабатывает весь исходящий TCP 443, высокая нагрузка на CPU.
+#@tcp_ports: 80,2053,2083,2087,2096,8443
+#@udp_ports: 443,19294-19344,50000-50100
+#@tcp_ports_keepalive: 443
+#@list: fs_general hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-general.txt Flowseal: general list
+#@list: fs_google hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-google.txt Flowseal: Google and YouTube
+#@list: fs_exclude hosts https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/list-exclude.txt Flowseal: exclusions
+# Flowseal/zapret-discord-youtube @ 25e5ea9 · general.bat
+# Optional local IP lists: fs_ips (include), fs_ip_exclude (exclude).
+
+--ipcache-hostname=1
+--lua-init=@<BASE>/lua/wssize-retry.lua
+--blob=gz:0x00000000
+--blob=ACTIVE_DISCORD:@<BASE>/files/flowseal/ACTIVE_DISCORD_UDP.bin
+--blob=quic_google:@<BASE>/files/fake/quic_initial_www_google_com.bin
+--blob=tls_4pda:@<BASE>/files/flowseal/tls_clienthello_4pda_to.bin
+--blob=tls_google:@<BASE>/files/fake/tls_clienthello_www_google_com.bin
+
+--template=ips --ipset-exclude-ip=0.0.0.0/8,10.0.0.0/8,100.64.0.0/10,127.0.0.0/8,169.254.0.0/16,172.16.0.0/12,192.168.0.0/16,224.0.0.0/4,240.0.0.0/4,::1/128,::/128,fc00::/7,fe80::/10 --ipset-exclude=<LIST:fs_ip_exclude> --new
+--template=hosts --import=ips --hostlist-exclude=<LIST:fs_exclude> --hostlist-exclude=<RW>/ipset/zapret-hosts-user-exclude.txt --new
+
+--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --import=hosts
+--payload=all --lua-desync=wssize_first_retry --lua-desync=wssize_fixer:wsize=1:scale=1
+--payload=tls_client_hello --lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero
+--new
+
+--name=Domain-Quic --filter-udp=443 --hostlist=<LIST:fs_general> <HOSTLIST_NOAUTO> --import=ips --hostlist-exclude=<LIST:fs_exclude>
+--payload=quic_initial
+--lua-desync=fake:blob=quic_google:repeats=6
+--new
+
+--name=Discord-Voice --filter-udp=19294-19344,50000-50100 --filter-l7=discord,stun --import=ips
+--payload=discord_ip_discovery,stun
+--lua-desync=fake:blob=ACTIVE_DISCORD:repeats=6
+--new
+
+--name=Discord-Media --filter-tcp=2053,2083,2087,2096,8443 --hostlist-domains=discord.media --import=hosts
+--payload=tls_client_hello
+--lua-desync=multisplit:pos=1:seqovl=681:seqovl_pattern=tls_google
+--new
+
+--name=Youtube --filter-tcp=443 --hostlist=<LIST:fs_google> --import=hosts
+--payload=tls_client_hello
+--lua-desync=multisplit:pos=1:seqovl=681:seqovl_pattern=tls_google:ip_id=zero
+--new
+
+--name=Domain-TLS --filter-tcp=80,443 --hostlist=<LIST:fs_general> <HOSTLIST_NOAUTO> --import=ips --hostlist-exclude=<LIST:fs_exclude>
+--payload=tls_client_hello,http_req
+--lua-desync=multisplit:pos=1:seqovl=568:seqovl_pattern=tls_4pda
+--new
+
+--name=IP-Quic --filter-udp=443 --ipset=<LIST:fs_ips> --import=hosts
+--payload=quic_initial
+--lua-desync=fake:blob=quic_google:repeats=6
+--new
+
+--name=IP-TLS --filter-tcp=80,443,8443 --ipset=<LIST:fs_ips> --import=hosts
+--payload=tls_client_hello,http_req
+--lua-desync=multisplit:pos=1:seqovl=568:seqovl_pattern=tls_4pda

@@ -18,7 +18,73 @@ msgstr ""
 msgid "QUIC (HTTP/3)"
 msgstr ""
 
+msgid "Testing"
+msgstr ""
+
+msgid "Completed"
+msgstr ""
+
+msgid "Waiting"
+msgstr ""
+
+msgid "Unsupported by curl"
+msgstr ""
+
+msgid "Incomplete"
+msgstr ""
+
+msgid "Stopped"
+msgstr ""
+
+msgid "Finishing the test"
+msgstr ""
+
+msgid "Checking DNS"
+msgstr ""
+
+msgid "Preparing tests"
+msgstr ""
+
+msgid "Attempts"
+msgstr ""
+
+msgid "Elapsed"
+msgstr ""
+
+msgid "%d of %d checks completed"
+msgstr ""
+
+msgid "Completed checks"
+msgstr ""
+
+msgid "Options copied."
+msgstr ""
+
+msgid "Copy the selected options manually."
+msgstr ""
+
+msgid "Copy options"
+msgstr ""
+
+msgid "More working options (%d)"
+msgstr ""
+
+msgid "Works without bypass"
+msgstr ""
+
+msgid "No match"
+msgstr ""
+
+msgid "Test aborted"
+msgstr ""
+
+msgid "Enter domain names separated by spaces, without URLs or ports."
+msgstr ""
+
 msgid "Select at least one test."
+msgstr ""
+
+msgid "Wait for diagnostics to finish."
 msgstr ""
 
 msgid "Cannot start the test: %s"
@@ -27,13 +93,40 @@ msgstr ""
 msgid "already running?"
 msgstr ""
 
+msgid "Could not stop the test."
+msgstr ""
+
+msgid "Skipped because curl lacks support for %s."
+msgstr ""
+
+msgid "Only part of the summary fits. Test fewer domains at a time."
+msgstr ""
+
+msgid "Could not restart zapret2. Check the service status."
+msgstr ""
+
+msgid "Strategy test results"
+msgstr ""
+
+msgid "Options that worked for the most domains are listed first. Your active preset is unchanged."
+msgstr ""
+
+msgid "Open presets"
+msgstr ""
+
+msgid "No results. Check the test log."
+msgstr ""
+
 msgid "(no output yet)"
+msgstr ""
+
+msgid "Idle"
 msgstr ""
 
 msgid "Running..."
 msgstr ""
 
-msgid "Idle"
+msgid "No results"
 msgstr ""
 
 msgid "veryquick - the fastest check"
@@ -54,16 +147,13 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
+msgid "Test log"
+msgstr ""
+
 msgid "Zapret2: strategy test"
 msgstr ""
 
-msgid "Runs blockcheck2.sh from zapret2: it tries different strategies against the chosen domains and reports which of them work with your ISP."
-msgstr ""
-
-msgid "While the test is running, the zapret2 service is stopped (and started again afterwards). The test takes from minutes to over an hour."
-msgstr ""
-
-msgid "When it finishes, look for the SUMMARY section at the end of the log: the working options can be put into your own preset on the Presets page."
+msgid "Enter domains separated by spaces. Blockcheck2 tests nfqws2 options for each protocol on your connection."
 msgstr ""
 
 msgid "Domains"
@@ -78,7 +168,7 @@ msgstr ""
 msgid "Tests"
 msgstr ""
 
-msgid "Output"
+msgid "While the test is running, the zapret2 service is stopped (and started again afterwards). The test takes from minutes to over an hour."
 msgstr ""
 
 msgid "Self-check"
@@ -105,9 +195,6 @@ msgstr ""
 msgid "Skipped"
 msgstr ""
 
-msgid "Waiting"
-msgstr ""
-
 msgid "Yes"
 msgstr ""
 
@@ -118,6 +205,9 @@ msgid "Unknown"
 msgstr ""
 
 msgid "Checking"
+msgstr ""
+
+msgid "Wait for the strategy test to finish."
 msgstr ""
 
 msgid "Cannot start the check: %s"
@@ -564,6 +654,9 @@ msgstr ""
 msgid "Cannot start the download (already running?)"
 msgstr ""
 
+msgid "TCP ports without packet limit"
+msgstr ""
+
 msgid "Use"
 msgstr ""
 
@@ -588,6 +681,15 @@ msgstr ""
 msgid "Source: %s"
 msgstr ""
 
+msgid "%d of %d presets"
+msgstr ""
+
+msgid "Search by name, id or description"
+msgstr ""
+
+msgid "Search presets"
+msgstr ""
+
 msgid "Sources:"
 msgstr ""
 
@@ -606,6 +708,9 @@ msgstr ""
 msgid "The active preset is applied immediately; if the service is running, nfqws2 is restarted."
 msgstr ""
 
+msgid "Find a strategy"
+msgstr ""
+
 msgid "Download presets"
 msgstr ""
 
@@ -615,7 +720,7 @@ msgstr ""
 msgid "Preset file format"
 msgstr ""
 
-msgid "A preset is a text file. Header lines have the form \"#@key: value\": name, description, description.ru, tcp_ports, udp_ports (ports redirected to nfqws2), and optionally tcp_pkt_out, tcp_pkt_in, udp_pkt_out, udp_pkt_in."
+msgid "A preset is a text file. Header lines have the form \"#@key: value\": name, description, description.ru, tcp_ports, udp_ports (ports redirected to nfqws2), and optionally tcp_ports_keepalive, tcp_pkt_out, tcp_pkt_in, udp_pkt_out, udp_pkt_in."
 msgstr ""
 
 msgid "All other lines (except comments starting with #) are nfqws2 options. Placeholders: <HOSTLIST> and <HOSTLIST_NOAUTO> (replaced according to the filter mode), <LIST:name> (path of your list \"name\", see the Lists page), <BASE> (zapret2 files, e.g. <BASE>/files/fake/stun.bin). An option cannot contain spaces: put Lua code into a file and pass it as --lua-init=@<RW>/lua/file.lua (<RW> is /etc/zapret2)."
@@ -714,7 +819,7 @@ msgstr ""
 msgid "Disable IPv6"
 msgstr ""
 
-msgid "Do not process IPv6 traffic. Enable only if your ISP gives you a working IPv6 connection and you need it processed too."
+msgid "Clear this checkbox to process IPv6 traffic as well as IPv4."
 msgstr ""
 
 msgid "Disable IPv4"
@@ -753,10 +858,7 @@ msgstr ""
 msgid "UDP: packets from the server"
 msgstr ""
 
-msgid "TCP ports without packet limit"
-msgstr ""
-
-msgid "Needed only for stateless DPI that inspects every packet (typically plain HTTP). CPU hungry: enable with care."
+msgid "Queues all outgoing packets on these TCP ports. An empty field uses the preset value. YouTube WS uses port 443 and can increase CPU load."
 msgstr ""
 
 msgid "UDP ports without packet limit"
@@ -939,6 +1041,24 @@ msgstr ""
 msgid "Raw lines appended to the generated zapret2 config (shell syntax, VAR=\"value\"). Use it for variables that have no field here, e.g. IPSET_OPT or IP2NET_OPT4. Careful: wrong syntax prevents the service from starting."
 msgstr ""
 
+msgid "Update the empty Flowseal lists on the Lists page (%s)."
+msgstr ""
+
+msgid "Custom nfqws2 ports override this preset (%s). Clear the overrides to use its ports."
+msgstr ""
+
+msgid "The firewall restricts traffic to the IP list. Select Everything to test the full Flowseal preset."
+msgstr ""
+
+msgid "Flow offloading can bypass nfqws2. Try disabling it in Network → Firewall while testing."
+msgstr ""
+
+msgid "An IPv6 default route is present. Clear “Disable IPv6” in Zapret2 settings to process this traffic."
+msgstr ""
+
+msgid "Check Flowseal settings"
+msgstr ""
+
 msgid "Only the sites from the \"Through zapret\" list (and downloaded lists) go through zapret."
 msgstr ""
 
@@ -1038,6 +1158,9 @@ msgstr ""
 msgid "Change strategy"
 msgstr ""
 
+msgid "Strategy test"
+msgstr ""
+
 msgid "What goes through zapret"
 msgstr ""
 
@@ -1099,8 +1222,5 @@ msgid "Bypass of DPI-based blocking with nfqws2 and Lua strategies. Pick a strat
 msgstr ""
 
 msgid "Status"
-msgstr ""
-
-msgid "Strategy test"
 msgstr ""
 

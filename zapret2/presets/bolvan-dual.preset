@@ -1,0 +1,12 @@
+#@name: bol-van · Dual fake
+#@description: HTTP method line break and two MD5 fakes before splitting the TLS ClientHello.
+#@description.ru: Перенос строки перед методом HTTP и два фейка с MD5 перед разрезанием TLS ClientHello.
+#@tcp_ports: 80,443
+#@udp_ports: 443
+# bol-van/zapret2 v1.0.9 · blockcheck2.d/custom/list_{http,https_tls12,quic}.txt
+--filter-tcp=80 --filter-l7=http <HOSTLIST> --payload=http_req --lua-desync=http_methodeol --new
+--filter-tcp=443 --filter-l7=tls <HOSTLIST> --payload=tls_client_hello
+--lua-desync=fake:blob=0x00000000:tcp_md5:repeats=1
+--lua-desync=fake:blob=fake_default_tls:tcp_md5:tls_mod=rnd,dupsid:repeats=1
+--lua-desync=multisplit:pos=2 --new
+--filter-udp=443 --filter-l7=quic <HOSTLIST_NOAUTO> --payload=quic_initial --lua-desync=fake:blob=fake_default_quic:repeats=11

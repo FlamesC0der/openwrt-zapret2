@@ -199,6 +199,36 @@ function guard_list_text(content, kind) {
 	return content + PLACEHOLDER[kind == 'ips' ? 'ips' : 'hosts'] + '\n';
 }
 
+/* Check the actual files even when the preset was selected directly in UCI. */
+function flowseal_status(ctx, preset) {
+	if (preset?.origin != 'builtin' || !match(preset.id, /^general($|-)/))
+		return null;
+
+	let missing = [], overrides = [];
+	for (let d in preset.lists) {
+		let file = file_info(RW + '/lists/' + d.id + '.txt');
+		if (!file.size || count_lines(file.path, file.size) === 0)
+			push(missing, d.id);
+	}
+
+	let get = (opt) => ctx.get(UCI, 'main', opt) || '';
+	for (let proto in [ 'tcp', 'udp', 'tcp_keepalive' ]) {
+		let value = get('nfqws2_ports_' + proto);
+		let expected = proto == 'tcp_keepalive' ? preset.tcp_ports_keepalive : preset[proto + '_ports'];
+		if (value && value != expected)
+			push(overrides, proto);
+	}
+
+	let offload = false;
+	ctx.foreach('firewall', 'defaults', (s) => {
+		if (s.flow_offloading == '1')
+			offload = true;
+	});
+	let ipv6 = get('disable_ipv6') == '1' ? run('ip -6 route show default') : null;
+	let skips_ipv6 = ipv6 != null && ipv6.rc == 0 && index(ipv6.out, 'default ') == 0;
+	return { missing, overrides, offload, skips_ipv6 };
+}
+
 /* ---- presets ------------------------------------------------------------------ */
 
 /* "#@list: <id> <hosts|ips> <url> [title]" - a list the preset needs. Anything malformed is ignored. */
@@ -280,6 +310,7 @@ function parse_preset(path, origin, id) {
 		description: h.description ?? '',
 		description_ru: h['description.ru'] ?? '',
 		tcp_ports: h.tcp_ports ?? '',
+		tcp_ports_keepalive: h.tcp_ports_keepalive ?? '',
 		udp_ports: h.udp_ports ?? '',
 		source: h.source ?? '',
 		lists,
@@ -530,6 +561,33 @@ function check_update() {
 	return res;
 }
 
+/* blockcheck2 runs one domain/IP/protocol check at a time. A new heading
+ * closes the previous check. Only SUMMARY closes the last one. Count starts
+ * across the whole log, including those outside the 64 KiB returned to LuCI. */
+function blockcheck_progress(log, running, path) {
+	let plan = match(substr(log, 0, 640), /^\* blockcheck plan ([0-9]+) (veryquick|quick|standard|force) (46|4|6) ([01]{4}) ([a-zA-Z0-9_. -]+)\n/);
+	if (!plan)
+		return null;
+
+	let started = int(plan[1]);
+	let elapsed = (running ? time() : (stat(path)?.mtime ?? started)) - started;
+	let checks = match(log, /\n\* curl_test_(http|https_tls12|https_tls13|http3) ipv([46]) ([a-zA-Z0-9_.-]+)\n/g) ?? [];
+	let summary = index(log, '\n* SUMMARY\n') >= 0;
+	let current = !summary && length(checks) ? pop(checks) : null;
+	let done = {};
+	for (let row in checks)
+		done[row[1]] = (done[row[1]] ?? 0) + 1;
+
+	return {
+		started, level: plan[2], ipvs: plan[3], tests: plan[4], domains: plan[5],
+		elapsed: elapsed > 0 ? elapsed : 0,
+		done, summary,
+		dns: !current && !summary && index(log, '\n* checking DNS') >= 0,
+		current: current ? { protocol: current[1], ip: current[2], domain: current[3] } : null,
+		attempts: length(match(log, /\n- curl_test_/g) ?? [])
+	};
+}
+
 function set_uci_and_apply(settings) {
 	let ctx = cursor();
 	for (let k in keys(settings))
@@ -577,6 +635,7 @@ const methods = {
 				preset: { id: pid, found: !!preset, name: preset?.name ?? pid, origin: preset?.origin ?? '' },
 				daemons: daemons(),
 				firewall: firewall(),
+				flowseal: flowseal_status(ctx, preset),
 				lists,
 				jobs
 			};
@@ -756,15 +815,14 @@ const methods = {
 			if (created == null)
 				return { ok: false, error: 'cannot write the configuration' };
 
-			reapply_if_running();
-
-			/* download what is still a placeholder (new lists, or lists that were never fetched) */
+			/* Decide before restart seeds missing Flowseal lists from the package. */
 			let pending = [];
 			for (let d in decls) {
 				let fi = file_info(RW + '/lists/' + d.id + '.txt');
-				if (d.id in created || count_lines(RW + '/lists/' + d.id + '.txt', fi.size) === 0)
+				if (d.id in created || !fi.size || count_lines(fi.path, fi.size) === 0)
 					push(pending, d.id);
 			}
+			reapply_if_running();
 			let downloading = false;
 			if (length(pending))
 				downloading = system([ LIBEXEC + '/job.sh', 'start', 'update-lists' ], 10000) == 0;
@@ -965,7 +1023,7 @@ const methods = {
 
 			if (a.job == 'blockcheck') {
 				let domains = trim(a.domains ?? '');
-				if (length(domains) > 512 || !match(domains, /^[A-Za-z0-9._ -]+$/))
+				if (length(domains) > 512 || !match(domains, /^[A-Za-z0-9][A-Za-z0-9._-]*( +[A-Za-z0-9][A-Za-z0-9._-]*)*$/))
 					return { ok: false, error: 'invalid domain list' };
 				push(cmd, 'DOMAINS=' + domains);
 
@@ -1042,13 +1100,32 @@ const methods = {
 			if (!(job in JOBS))
 				return { ok: false, error: 'invalid job' };
 
-			let log = readfile(LOGDIR + '/' + job + '.log') ?? '';
-
-			return {
+			let running = job_state(job) == 'running';
+			let path = LOGDIR + '/' + job + '.log';
+			let log = readfile(path) ?? '';
+			let result = {
 				ok: true,
-				running: job_state(job) == 'running',
+				running,
 				log: trim_tail(log, MAX_LOG_SIZE)
 			};
+
+			if (job == 'blockcheck') {
+				result.no_tls13 = index(log, 'does not support TLS 1.3') >= 0;
+				result.no_quic = index(log, 'does not support http3 QUIC') >= 0;
+				result.progress = blockcheck_progress(log, running, path);
+				if (running)
+					return result;
+				/* Long scans may push SUMMARY out of the visible log tail. */
+				let marker = '\n* SUMMARY\n';
+				let pos = index(log, marker);
+				if (pos >= 0 && pos < length(log) - MAX_LOG_SIZE) {
+					let part = substr(log, pos + length(marker), MAX_LOG_SIZE + 1);
+					let end = index(part, '\n\n');
+					result.truncated = end < 0 && length(part) > MAX_LOG_SIZE;
+					result.summary = end < 0 ? part : substr(part, 0, end);
+				}
+			}
+			return result;
 		}
 	},
 

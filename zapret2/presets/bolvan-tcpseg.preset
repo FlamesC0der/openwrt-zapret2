@@ -1,0 +1,9 @@
+#@name: bol-van · TCP segment
+#@description: HTTP timestamp shift, one-byte TLS overlap and IP fragmentation for QUIC.
+#@description.ru: Сдвиг TCP timestamp для HTTP, перекрытие на один байт для TLS и IP-фрагментация QUIC.
+#@tcp_ports: 80,443
+#@udp_ports: 443
+# bol-van/zapret2 v1.0.9 · blockcheck2.d/custom/list_{http,https_tls13,quic}.txt
+--filter-tcp=80 --filter-l7=http <HOSTLIST> --payload=http_req --lua-desync=fake:blob=fake_default_http:tcp_ts=-1000 --new
+--filter-tcp=443 --filter-l7=tls <HOSTLIST> --payload=tls_client_hello --lua-desync=tcpseg:pos=0,-1:seqovl=1 --lua-desync=drop --new
+--filter-udp=443 --filter-l7=quic <HOSTLIST_NOAUTO> --payload=quic_initial --lua-desync=send:ipfrag --lua-desync=drop

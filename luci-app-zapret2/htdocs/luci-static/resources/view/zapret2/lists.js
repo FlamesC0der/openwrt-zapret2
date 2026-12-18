@@ -249,16 +249,16 @@ return view.extend({
 				'type': 'button',
 				'class': 'cbi-button',
 				'style': 'text-align:left;white-space:normal;word-break:normal;overflow-wrap:break-word;height:auto;padding:.7em .9em;border-radius:8px;border:2px solid ' +
-					(active ? blue : 'rgba(128,128,128,.35)') + ';background:' + (active ? blue + '1a' : 'transparent') +
+					(active ? blue : icons.colors.line) + ';background:' + (active ? blue + '12' : 'transparent') +
 					';display:flex;gap:.8em;align-items:flex-start',
 				'click': ui.createHandlerFn(self, 'setMode', m.id)
 			}, [
-				h('div', { 'style': 'color:' + (active ? blue : 'inherit') + ';opacity:' + (active ? '1' : '.65') + ';padding-top:.1em' }, [ icons.icon(m.icon, 28) ]),
+				h('div', { 'style': 'color:' + icons.ink(active ? blue : icons.colors.off) + ';padding-top:.1em' }, [ icons.icon(m.icon, 26) ]),
 				h('div', { 'style': 'flex:1' }, [
 					h('div', { 'style': 'font-weight:bold' }, [ m.title ]),
 					h('div', { 'style': 'opacity:.75;font-size:90%;margin-top:.2em' }, [ m.descr ])
 				]),
-				active ? h('div', { 'style': 'color:' + blue }, [ icons.icon('check-circle', 22) ]) : ''
+				active ? h('div', { 'style': 'color:' + icons.ink(blue) }, [ icons.icon('check-circle', 22) ]) : ''
 			]);
 		});
 
@@ -368,11 +368,10 @@ return view.extend({
 
 		var noteBox = h('div');
 		var node = h('div', {
-			'style': 'border-radius:6px;padding:.8em 1em;border:2px solid ' + o.color + ';background:' +
-				(o.color === '#2e7d32' ? 'rgba(46,125,50,.06)' : 'rgba(198,40,40,.06)')
+			'style': 'border-radius:10px;padding:.8em 1em;border:1px solid ' + o.color + '60;background:' + o.color + '0d'
 		}, [
 			h('div', { 'style': 'display:flex;justify-content:space-between;align-items:baseline;gap:.5em;flex-wrap:wrap' }, [
-				h('strong', { 'style': 'font-size:120%;color:' + o.color + ';display:inline-flex;align-items:center;gap:.4em' }, [ icons.icon(o.icon, 24), o.title ]), count
+				h('strong', { 'style': 'font-size:120%;color:' + icons.ink(o.color) + ';display:inline-flex;align-items:center;gap:.4em' }, [ icons.icon(o.icon, 24), o.title ]), count
 			]),
 			h('div', { 'style': 'margin:.3em 0 .6em' }, [ o.text ]),
 			noteBox,
@@ -661,7 +660,7 @@ return view.extend({
 		}, [ icons.label('stop', _('Stop'), 16) ]);
 
 		var node = h('div', {}, [
-			h('h2', icons.label('list', _('Zapret2: lists'), 26)),
+			h('h2', icons.heading('list', _('Zapret2: lists'))),
 			h('div', { 'class': 'cbi-map-descr' },
 				_('Choose what goes through zapret and what bypasses it. Changes apply immediately.')),
 			this.modeBox,

@@ -8,17 +8,17 @@
 # архитектуру, а скрипты, Lua-стратегии, списки и fake-пакеты ставятся как есть.
 #
 # Версия zapret2 меняется двумя переменными ниже (PKG_VERSION и PKG_HASH);
-# build.sh умеет делать это сам: ./build.sh --zapret-version 1.0.7
+# build.sh умеет делать это сам: ./build.sh --zapret-version 1.0.9
 
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=zapret2
-PKG_VERSION:=1.0.7
-PKG_RELEASE:=1
+PKG_VERSION:=1.0.9
+PKG_RELEASE:=3
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://codeload.github.com/bol-van/zapret2/tar.gz/v$(PKG_VERSION)?
-PKG_HASH:=7ecae682965701aad2e5adead3bcbb62c7846425f3666eb2fd6ec3df29b1d632
+PKG_HASH:=bcd7788845f26566a011f8b900bf5d4344229ceb07e15381342868df278c366f
 
 PKG_MAINTAINER:=openwrt-zapret contributors
 PKG_LICENSE:=MIT
@@ -32,6 +32,11 @@ PKG_BUILD_DEPENDS:=libcap
 
 include $(INCLUDE_DIR)/package.mk
 
+# Only link dependencies are needed during the SDK scan. A single kmod
+# would pull in package/kernel/linux/compile for every module in the SDK.
+# Packaging and full firmware builds still get all runtime dependencies.
+ZAPRET2_RUNTIME_DEPS:=+curl +ca-bundle +jsonfilter +kmod-nft-queue +kmod-nft-nat +kmod-nft-offload
+
 define Package/zapret2
   SECTION:=net
   CATEGORY:=Network
@@ -39,8 +44,7 @@ define Package/zapret2
   TITLE:=zapret2 - DPI bypass (nfqws2 + Lua strategies)
   URL:=https://github.com/bol-van/zapret2
   DEPENDS:=+libnetfilter-queue +libnfnetlink +libmnl +zlib +luajit \
-	+curl +ca-bundle +jsonfilter \
-	+kmod-nft-queue +kmod-nft-nat +kmod-nft-offload
+	$(if $(and $(filter 1,$(SDK)),$(DUMP)),,$(ZAPRET2_RUNTIME_DEPS))
 endef
 
 define Package/zapret2/description
@@ -108,6 +112,12 @@ define Package/zapret2/install
 	# --- ready-made presets (this repository) ---
 	$(INSTALL_DIR) $(1)/usr/share/zapret2/presets
 	$(INSTALL_DATA) ./presets/*.preset $(1)/usr/share/zapret2/presets/
+	$(INSTALL_DIR) $(1)/usr/share/zapret2/files/flowseal
+	$(INSTALL_DATA) ./flowseal/*.bin $(1)/usr/share/zapret2/files/flowseal/
+	$(INSTALL_DIR) $(1)/usr/share/zapret2/files/flowseal/lists
+	$(INSTALL_DATA) ./flowseal/lists/*.txt $(1)/usr/share/zapret2/files/flowseal/lists/
+	$(INSTALL_DATA) ./flowseal/*.lua $(1)/usr/share/zapret2/lua/
+	$(INSTALL_DATA) ./flowseal/LICENSE.txt $(1)/usr/share/zapret2/docs/LICENSE-Flowseal.txt
 
 	# --- OpenWrt glue (this repository) ---
 	$(INSTALL_DIR) $(1)/etc/config
@@ -136,6 +146,13 @@ define Package/zapret2/postinst
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
 . /usr/libexec/zapret2/env.sh
 zapret_init_dirs
+# Match the config generator's fallback, keeping any user or downloaded override.
+old_preset="$$(uci -q get zapret2.main.preset)"
+case "$$old_preset" in
+	alt[1-7]|discord|general-alt5|general-exp)
+		zapret_preset_path "$$old_preset" >/dev/null || uci set zapret2.main.preset="$$ZAPRET_DEFAULT_PRESET"
+		;;
+esac
 # the choice of the repository and the GitHub token are gone: do not leave the old values (a secret) on the router
 for o in github_token github_repo github_api; do uci -q delete zapret2.main.$$o; done
 uci -q commit zapret2
